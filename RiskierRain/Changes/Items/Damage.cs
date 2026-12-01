@@ -15,6 +15,7 @@ using static R2API.RecalculateStatsAPI;
 using UnityEngine.Networking;
 using MoreStats;
 using RoR2.Projectile;
+using static MoreStats.OnHit;
 
 namespace RiskierRain.Changes
 {
@@ -811,6 +812,52 @@ namespace RiskierRain.Changes
                 float damageOut = stickyDamageCoeffBase + (stickyDamageCoeffStack * (itemCount - 1));
                 return damageOut;
             });
+        }
+        #endregion
+        #region hikers boots
+        public static float bootsDamageBonusBase = 0.15f;
+        public static float bootsDamageBonusStack = 0.15f;
+        public static void ChangeBoots()
+        {
+            IL.RoR2.GlobalEventManager.ProcessHitEnemy += RemoveBootsBuff;
+
+            GetDamageBehavior += AddBootsDamageBuff;
+            On.RoR2.GlobalEventManager.ProcessHitEnemy += LazyRemoveBootsBuff;
+        }
+
+        private static void LazyRemoveBootsBuff(On.RoR2.GlobalEventManager.orig_ProcessHitEnemy orig, GlobalEventManager self, DamageInfo damageInfo, GameObject victim)
+        {
+            damageInfo.procChainMask.AddProc(ProcType.CritAtLowerElevation);
+            orig(self, damageInfo, victim);
+        }
+
+        private static void AddBootsDamageBuff(HealthComponent victimHealthComponent, CharacterBody attackerBody, DamageInfo damageInfo, bool sureProc)
+        {
+            if (attackerBody.inventory == null)
+                return;
+            int count = attackerBody.inventory.GetItemCountEffective(DLC3Content.Items.CritAtLowerElevation);
+            if (count <= 0)
+                return;
+            damageInfo.damage *= 1 + bootsDamageBonusBase + (bootsDamageBonusStack * (count - 1));
+            damageInfo.damageColorIndex = DamageColorIndex.Nearby;
+            EffectManager.SimpleImpactEffect(HealthComponent.AssetReferences.diamondDamageBonusImpactEffectPrefab, damageInfo.position, attackerBody.corePosition - victimHealthComponent.body.corePosition, true);
+        }
+
+        private static void RemoveBootsBuff(ILContext il)
+        {
+            ILCursor c = new ILCursor(il);
+
+            bool b = c.TryGotoNext(MoveType.After,
+                x => x.MatchLdsfld(typeof(RoR2.DLC3Content).FullName, nameof(DLC3Content.Items.CritAtLowerElevation)),
+                x => x.MatchCallOrCallvirt<Inventory>(nameof(Inventory.GetItemCountEffective))
+                );
+            if (!b)
+            {
+                DebugBreakpoint(nameof(RemoveBootsBuff));
+                return;
+            }
+            c.Emit(OpCodes.Pop);
+            c.Emit(OpCodes.Ldc_I4_0);
         }
         #endregion
     }

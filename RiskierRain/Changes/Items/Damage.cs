@@ -514,15 +514,15 @@ namespace RiskierRain.Changes
             c.Emit(OpCodes.Ldc_R4, shurikenStackDamage);
         }
 
-        private static void ModifyShurikenAttack(On.RoR2.PrimarySkillShurikenBehavior.orig_FireShuriken orig, PrimarySkillShurikenBehavior self)
-        {
-            Ray aimRay = self.GetAimRay();
-            ProjectileManager.instance.FireProjectileWithoutDamageType(
-                self.projectilePrefab, aimRay.origin,
-                Util.QuaternionSafeLookRotation(aimRay.direction) * self.GetRandomRollPitch(),
-                self.gameObject, self.body.damage * (shurikenBaseDamage), 0f,
-                Util.CheckRoll(self.body.crit, self.body.master), DamageColorIndex.Item, null, -1f);
-        }
+        //private static void ModifyShurikenAttack(On.RoR2.PrimarySkillShurikenBehavior.orig_FireShuriken orig, PrimarySkillShurikenBehavior self)
+        //{
+        //    Ray aimRay = self.GetAimRay();
+        //    ProjectileManager.instance.FireProjectileWithoutDamageType(
+        //        self.projectilePrefab, aimRay.origin,
+        //        Util.QuaternionSafeLookRotation(aimRay.direction) * self.GetRandomRollPitch(),
+        //        self.gameObject, self.body.damage * (shurikenBaseDamage), 0f,
+        //        Util.CheckRoll(self.body.crit, self.body.master), DamageColorIndex.Item, null, -1f);
+        //}
         #endregion
         #region box of dynamite
         public static float dynamiteDamageBase = 3.5f; //2.4f
@@ -634,6 +634,9 @@ namespace RiskierRain.Changes
 
         #region justice
         static float justiceMinDamageCoeff = 8f;
+        /// <summary>
+        /// deprecated
+        /// </summary>
         public static void ChangeJustice()
         {
             On.RoR2.GlobalEventManager.ProcessHitEnemy += JusticeBuff;
@@ -770,6 +773,9 @@ namespace RiskierRain.Changes
         #region sticky bomb
         public static float stickyDamageCoeffBase = 3.2f; //3.2 is 8 stacks to beat atg, 4.0 is 6 stacks
         public static float stickyDamageCoeffStack = 0.4f;
+        /// <summary>
+        /// deprecated
+        /// </summary>
         public static void ChangeStickyBomb()
         {
             RetierItemAsync(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_StickyBomb.StickyBomb_asset, ItemTier.Tier2);

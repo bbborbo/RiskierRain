@@ -14,6 +14,7 @@ using System.Security.Permissions;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using static RainrotSharedUtils.Styling;
 
 #pragma warning disable CS0618 // Type or member is obsolete
 [assembly: SecurityPermission(SecurityAction.RequestMinimum, SkipVerification = true)]
@@ -55,6 +56,8 @@ namespace RainrotSharedUtils
         /// </summary>
         public const string noAttackSpeedKeywordToken = "2R4R_NOATTACKSPEED_KEYWORD";
         public const string sparkPickupKeywordToken = "2R4R_SPARKPICKUP_KEYWORD";
+        public const string monoTriggerKeywordToken = "2R4R_MONOTRIGGER_KEYWORD";
+        public const string dualTriggerKeywordToken = "2R4R_DUALTRIGGER_KEYWORD";
         public const float survivorExecuteThreshold = 0.15f;
         public static float GetSurvivorExecuteThreshold(bool isBoss)
         {
@@ -80,7 +83,23 @@ namespace RainrotSharedUtils
                 $"<style=cSub>Enemies targeted by this skill can be " +
                 $"<style=cIsHealth>instantly killed</style> if below " +
                 $"<style=cIsHealth>{survivorExecuteThreshold * 100}% health</style>. " +
-                $"Half as effective against Boss enemies.</style>");
+                $"{Italics("Effectiveness against Boss enemies is halved")}.</style>");
+
+
+            LanguageAPI.Add(monoTriggerKeywordToken,
+                $"<style=cKeywordName>Mono-Trigger</style>" +
+                $"<style=cSub>Casting this ability consumes ALL available charges. Using more charges increases its power.</style>");
+            LanguageAPI.Add(monoTriggerKeywordToken,
+                $"<style=cKeywordName>Duplex Trigger</style>" +
+                $"<style=cSub>Pressing this ability consumes HALF of its maximum charges. Using more charges increases its power. " +
+                $"Releasing this ability consumes the other half of its maximum charges, but can be interrupted by other abilities.</style>");
+
+            LanguageAPI.Add(executeKeywordToken,
+                $"<style=cKeywordName>Finisher</style>" +
+                $"<style=cSub>Enemies targeted by this skill can be " +
+                $"<style=cIsHealth>instantly killed</style> if below " +
+                $"<style=cIsHealth>{survivorExecuteThreshold * 100}% health</style>. " +
+                $"{Italics("Effectiveness against Boss enemies is halved")}.</style>");
 
             LanguageAPI.Add(noAttackSpeedKeywordToken,
                 FormatExacting("", "<style=cIsDamage>increase</style> this attack's <style=cIsDamage>total damage</style>."

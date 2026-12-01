@@ -268,14 +268,14 @@ namespace RainrotSharedUtils.Difficulties
             return false;
         }
 
-        private static bool ForceSpawnToBeElite(On.RoR2.CombatDirector.orig_Spawn orig, CombatDirector self, SpawnCard spawnCard, EliteDef eliteDef, Transform spawnTarget, DirectorCore.MonsterSpawnDistance spawnDistance, bool preventOverhead, float valueMultiplier, DirectorPlacementRule.PlacementMode placementMode, bool singleScaledBoss)
-        {
-            bool b = orig(self, spawnCard, eliteDef, spawnTarget, spawnDistance, preventOverhead, valueMultiplier, placementMode, singleScaledBoss);
-            //if(eliteDef == null && (spawnCard as CharacterSpawnCard).noElites == false)
-            //    RoR2.Artifacts.EliteOnlyArtifactManager.PromoteIfHonor(memberMaster, Run.instance.spawnRng);
-
-            return b;
-        }
+        //private static bool ForceSpawnToBeElite(On.RoR2.CombatDirector.orig_Spawn orig, CombatDirector self, SpawnCard spawnCard, EliteDef eliteDef, Transform spawnTarget, DirectorCore.MonsterSpawnDistance spawnDistance, bool preventOverhead, float valueMultiplier, DirectorPlacementRule.PlacementMode placementMode, bool singleScaledBoss)
+        //{
+        //    bool b = orig(self, spawnCard, eliteDef, spawnTarget, spawnDistance, preventOverhead, valueMultiplier, placementMode, singleScaledBoss);
+        //    //if(eliteDef == null && (spawnCard as CharacterSpawnCard).noElites == false)
+        //    //    RoR2.Artifacts.EliteOnlyArtifactManager.PromoteIfHonor(memberMaster, Run.instance.spawnRng);
+        //
+        //    return b;
+        //}
         #endregion
 
         #region difficulty stats

@@ -129,7 +129,7 @@ namespace RainrotSharedUtils.MoreProjectiles
         {
             if (!MoreProjectilesModule.IsMoreProjectilesActiveForBody(self.characterBody))
             {
-                orig(self, aimRay);
+                //orig(self, aimRay);
                 return;
             }
 

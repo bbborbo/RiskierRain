@@ -34,33 +34,34 @@ namespace RainrotSharedUtils.MoreProjectiles
         {
             ILCursor c = new ILCursor(il);
 
-            bool b = c.TryGotoNext(MoveType.Before,
-                x => x.MatchCallOrCallvirt<ProjectileManager>(nameof(ProjectileManager.FireProjectileWithoutDamageType))
+            int rayLoc = 1;
+            int infoLoc = 2;
+            bool b1 = c.TryGotoNext(MoveType.Before,
+                x => x.MatchLdflda(out _),
+                x => x.MatchStloc(out rayLoc)
                 );
-            if (!b)
+            if (!b1)
             {
-                SharedUtilsPlugin.DebugBreakpoint(nameof(MissileArtifact_Shuriken));
+                SharedUtilsPlugin.DebugBreakpoint(nameof(MissileArtifact_Shuriken), 1);
                 return;
             }
-            c.Remove();
+            bool b2 = c.TryGotoNext(MoveType.Before,
+                x => x.MatchLdloc(out infoLoc),
+                x => x.MatchCallOrCallvirt<ProjectileManager>(nameof(ProjectileManager.FireProjectile))
+                );
+            if (!b2)
+            {
+                SharedUtilsPlugin.DebugBreakpoint(nameof(MissileArtifact_Shuriken), 2);
+                return;
+            }
             c.Emit(OpCodes.Ldarg_0);
-            c.EmitDelegate<Action<ProjectileManager, GameObject, Vector3, Quaternion, GameObject, float, float, bool, DamageColorIndex, GameObject, float, PrimarySkillShurikenBehavior>>(
-                (projectileManagerInstance, projectilePrefab, origin, rotation, owner, damage, force, crit, damageColorIndex, target, speedOverride, behavior) =>
+            c.Emit(OpCodes.Ldloc, rayLoc);
+            c.Emit(OpCodes.Ldloc, infoLoc);
+            c.EmitDelegate<Action<PrimarySkillShurikenBehavior, Ray, FireProjectileInfo>>(
+                (self, aimRay, fireProjectileInfo) =>
                 {
-                    projectileManagerInstance.FireProjectileWithoutDamageType(projectilePrefab, origin, rotation, owner, damage, force, crit, damageColorIndex, target, speedOverride);
-
-                    if (MoreProjectilesModule.IsMoreProjectilesActiveForBody(behavior.body))
+                    if (MoreProjectilesModule.IsMoreProjectilesActiveForBody(self.body))
                     {
-                        Ray aimRay = behavior.GetAimRay();
-                        FireProjectileInfo fireProjectileInfo = new FireProjectileInfo
-                        {
-                            projectilePrefab = projectilePrefab,
-                            position = origin,
-                            rotation = rotation,
-                            owner = owner,
-                            damage = damage,
-                            crit = crit
-                        };
                         MoreProjectilesModule.FireWarfareFlankProjectiles(aimRay, fireProjectileInfo, projectileSpread);
                     }
                 });

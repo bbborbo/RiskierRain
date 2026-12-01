@@ -1,8 +1,10 @@
 ﻿using MonoMod.Cil;
+using MonoMod.RuntimeDetour;
 using RoR2;
 using RoR2.Projectile;
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
@@ -16,6 +18,7 @@ namespace RainrotSharedUtils.MoreProjectiles
         //public static bool UseRareEnemyProjectiles = true;
         //public static bool UseItemAndEquipmentProjectiles = true;
         //public static bool UseSurvivorProjectiles = true;
+        public static int VotesToRemoveVanillaIcbm = 0;
         public static bool UseExpensiveProjectiles = true;
         private static bool _hooksEnabled = false;
         private static event MoreProjectilesEventHandler _moreProjectilesProvider;
@@ -61,7 +64,8 @@ namespace RainrotSharedUtils.MoreProjectiles
                 return;
             _hooksEnabled = true;
 
-            IL.RoR2.MissileUtils.FireMissile_Vector3_CharacterBody_ProcChainMask_GameObject_float_bool_GameObject_DamageColorIndex_Vector3_float_bool += OverrideIcbmMissiles;
+            IL.RoR2.MissileUtils.FireMissile_FireProjectileInfo += OverrideIcbmMissiles;
+
 
             #region stuff
             //construct, pest, varnacle, phase round, scrap launcher
@@ -71,7 +75,10 @@ namespace RainrotSharedUtils.MoreProjectiles
             On.EntityStates.Mage.Weapon.BaseThrowBombState.Fire += MissileArtifact_ThrowBombHeresy;
 
             //shuriken
-            IL.RoR2.PrimarySkillShurikenBehavior.FireShuriken += MissileArtifact_Shuriken;
+            Debug.LogError("!!!!!!!!!!!!!!RainrotSharedUtils: MissileArtifact_Shuriken could not apply!!!!!!!!!!!! REMINDER TO FIX!!!!!!!!!!!!!!!!!!!!");
+            Debug.LogError("!!!!!!!!!!!!!!RainrotSharedUtils: MissileArtifact_Shuriken could not apply!!!!!!!!!!!! REMINDER TO FIX!!!!!!!!!!!!!!!!!!!!");
+            Debug.LogError("!!!!!!!!!!!!!!RainrotSharedUtils: MissileArtifact_Shuriken could not apply!!!!!!!!!!!! REMINDER TO FIX!!!!!!!!!!!!!!!!!!!!");
+            //IL.RoR2.PrimarySkillShurikenBehavior.FireShuriken += MissileArtifact_Shuriken;
             EquipmentsLol();
 
             //viend m2
@@ -84,7 +91,10 @@ namespace RainrotSharedUtils.MoreProjectiles
             //lodr pylon
             On.EntityStates.Loader.ThrowPylon.OnEnter += MissileArtifact_LodrPylon;
             //railer pistol
-            On.EntityStates.Railgunner.Weapon.FirePistol.FireBullet += MissileArtifact_RailerPistol;
+            Debug.LogError("!!!!!!!!!!!!!!RainrotSharedUtils: MissileArtifact_RailerPistol could not apply!!!!!!!!!!!! REMINDER TO FIX!!!!!!!!!!!!!!!!!!!!");
+            Debug.LogError("!!!!!!!!!!!!!!RainrotSharedUtils: MissileArtifact_RailerPistol could not apply!!!!!!!!!!!! REMINDER TO FIX!!!!!!!!!!!!!!!!!!!!");
+            Debug.LogError("!!!!!!!!!!!!!!RainrotSharedUtils: MissileArtifact_RailerPistol could not apply!!!!!!!!!!!! REMINDER TO FIX!!!!!!!!!!!!!!!!!!!!");
+            //On.EntityStates.Railgunner.Weapon.FirePistol.FireBullet += MissileArtifact_RailerPistol;
             //seeker punch
             On.EntityStates.Seeker.SpiritPunch.FireGauntlet += MissileArtifact_SeekerPunch;
             //false son spikes

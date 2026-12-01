@@ -38,11 +38,10 @@ namespace RainrotSharedUtils.MoreProjectiles
         {
             ILCursor c = new ILCursor(il);
 
-            ILLabel itemCountLoc = c.DefineLabel(); ;
+            ILLabel itemCountLoc = c.DefineLabel();
             bool b1 = c.TryGotoNext(MoveType.After,
                 x => x.MatchLdsfld("RoR2.DLC1Content/Items", "MoreMissile"),
-                x => x.MatchCallOrCallvirt<Inventory>(nameof(Inventory.GetItemCountEffective)),
-                x => x.MatchDup()
+                x => x.MatchCallOrCallvirt<Inventory>(nameof(Inventory.GetItemCountEffective))
                 );
             if (!b1)
             {
@@ -50,28 +49,28 @@ namespace RainrotSharedUtils.MoreProjectiles
                 return;
             }
 
-            c.Index--;
-            itemCountLoc = c.MarkLabel();
-
-            bool b2 = c.TryGotoNext(MoveType.Before,
-                x => x.MatchLdcI4(0),
-                x => x.MatchBle(out _)
-                );
-            if (!b2)
+            //bool b2 = c.TryGotoNext(MoveType.Before,
+            //    x => x.MatchLdcI4(0),
+            //    x => x.MatchBle(out _)
+            //    );
+            //if (!b2)
+            //{
+            //    SharedUtilsPlugin.DebugBreakpoint(nameof(OverrideIcbmMissiles), 2);
+            //    return;
+            //}
+            c.Emit(OpCodes.Ldarg_0);
+            c.EmitDelegate<Func<int, FireProjectileInfo, int>>((icbmCount, projectileInfo) =>
             {
-                SharedUtilsPlugin.DebugBreakpoint(nameof(OverrideIcbmMissiles), 2);
-                return;
-            }
-            c.Emit(OpCodes.Ldarg_1);
-            c.EmitDelegate<Func<CharacterBody, int>>((body) =>
-            {
-                if (MoreProjectilesModule.IsMoreProjectilesActiveForBody(body))
+                if (MoreProjectilesModule.VotesToRemoveVanillaIcbm > 0)
+                    icbmCount = 0;
+                if (icbmCount > 0)
+                    return icbmCount;
+                if (projectileInfo.owner != null 
+                        && projectileInfo.owner.TryGetComponent(out CharacterBody body) 
+                        && MoreProjectilesModule.IsMoreProjectilesActiveForBody(body))
                     return 1;
                 return 0;
             });
-
-            c.GotoLabel(itemCountLoc);
-            c.Remove();
 
             //bool b = c.TryGotoNext(MoveType.Before,
             //    x => x.MatchLdloc(0),

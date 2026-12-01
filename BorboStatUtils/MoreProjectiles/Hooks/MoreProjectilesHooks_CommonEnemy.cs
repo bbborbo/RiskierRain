@@ -57,7 +57,7 @@ namespace RainrotSharedUtils.MoreProjectiles
                 return;
             }
             bool b4 = c.TryGotoNext(MoveType.After,
-                x => x.MatchCallOrCallvirt<ProjectileManager>(nameof(ProjectileManager.FireProjectileWithoutDamageType))
+                x => x.MatchCallOrCallvirt<ProjectileManager>(nameof(ProjectileManager.FireProjectile))
                 );
             if (!b4)
             {

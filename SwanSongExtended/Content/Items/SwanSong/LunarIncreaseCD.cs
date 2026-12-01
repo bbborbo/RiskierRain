@@ -20,6 +20,7 @@ namespace SwanSongExtended.Items
 {
     class LunarIncreaseCD : ItemBase<LunarIncreaseCD>
     {
+        public static bool affectNoCooldownAbilities = true;
         public override bool isEnabled => true;
         GameObject lunarShardProjectile;// => EntityStates.BrotherMonster.Weapon.FireLunarShards.projectilePrefab;//LegacyResourcesAPI.Load<GameObject>("RoR2/Base/Brother/LunarShardProjectile.prefab");
         GameObject lunarShardMuzzleFlash => EntityStates.BrotherMonster.Weapon.FireLunarShards.muzzleFlashEffectPrefab;//LegacyResourcesAPI.Load<GameObject>("RoR2/Base/Brother/MuzzleflashLunarShard.prefab");
@@ -124,11 +125,17 @@ namespace SwanSongExtended.Items
 
         private float EnableCooldownAddition(On.RoR2.GenericSkill.orig_CalculateFinalRechargeInterval orig, GenericSkill self)
         {
-            //return self.baseRechargeInterval > 0 ? Mathf.Max(0.5f, self.baseRechargeInterval * self.cooldownScale - self.flatCooldownReduction) : 0
-            float calculatedRechargeInterval = self.baseRechargeInterval * self.cooldownScale - self.flatCooldownReduction;
+            float baseCooldown = (self.cooldownOverride > 0f) ? self.cooldownOverride : self.baseRechargeInterval;
+            float calculatedRechargeInterval = self.baseRechargeInterval * self.cooldownScale - self.flatCooldownReduction + self.temporaryCooldownPenalty;
+            bool notIncreased = calculatedRechargeInterval <= baseCooldown;
 
-            if (self.baseRechargeInterval <= 0 && calculatedRechargeInterval <= self.baseRechargeInterval)
-                return 0;
+            if (notIncreased || affectNoCooldownAbilities == false)
+            {
+                if (self.skillDef.ignoreCooldownScaling)
+                    return self.skillDef.baseRechargeInterval;
+                if (baseCooldown <= 0)
+                    return 0;
+            }
 
             return Mathf.Max(0.5f, calculatedRechargeInterval);
         }
@@ -136,80 +143,81 @@ namespace SwanSongExtended.Items
         private void FireShards(On.RoR2.CharacterBody.orig_OnSkillActivated orig, RoR2.CharacterBody self, RoR2.GenericSkill skill)
         {
             orig(self, skill);
+            if (skill.CalculateFinalRechargeInterval() <= 0)
+                return;
             int itemCount = GetCount(self);
-            if (itemCount > 0)
+            if (itemCount <= 0)
+                return;
+
+            int bonusShards = 0;
+            DamageTypeCombo damageType = DamageTypeCombo.Generic;
+            if (skill == self.skillLocator.primary)
             {
-                int bonusShards = 0;
-                DamageTypeCombo damageType = DamageTypeCombo.Generic;
-                if (skill == self.skillLocator.primary)
-                {
-                    bonusShards += 1;
-                    damageType.damageSource = DamageSource.Primary;
-                }
-                else if (skill == self.skillLocator.secondary)
-                {
-                    damageType.damageSource = DamageSource.Secondary;
-                }
-                else if (skill == self.skillLocator.utility)
-                {
-                    damageType.damageSource = DamageSource.Utility;
-                }
-                else if (skill == self.skillLocator.special)
-                {
-                    damageType.damageSource = DamageSource.Special;
-                }
+                bonusShards += 1;
+                damageType.damageSource = DamageSource.Primary;
+            }
+            else if (skill == self.skillLocator.secondary)
+            {
+                damageType.damageSource = DamageSource.Secondary;
+            }
+            else if (skill == self.skillLocator.utility)
+            {
+                damageType.damageSource = DamageSource.Utility;
+            }
+            else if (skill == self.skillLocator.special)
+            {
+                damageType.damageSource = DamageSource.Special;
+            }
 
 
-                float secondsPerShard = secondsPerShardBase;
-                if (itemCount > 1)
-                    secondsPerShard *= Mathf.Pow(1 - secondsPerShardReductionStack, itemCount - 1);
+            float secondsPerShard = secondsPerShardBase;
+            if (itemCount > 1)
+                secondsPerShard *= Mathf.Pow(1 - secondsPerShardReductionStack, itemCount - 1);
 
-                float skillCD = skill.finalRechargeInterval;
-                float skillStock = skill.rechargeStock;
-                //Util.PlaySound(FireVoidspikes.attackSoundString, self.gameObject);
-                if (lunarShardMuzzleFlash != null)
-                {
-                    EffectManager.SimpleMuzzleFlash(lunarShardMuzzleFlash, self.gameObject, "Head", false);
-                }
-                else
-                {
-                    Debug.Log("muzzleflash null");
-                }
-                Ray aimRay = new Ray(self.inputBank.aimOrigin, self.inputBank.aimDirection);
+            float skillCD = skill.finalRechargeInterval;
+            float skillStock = skill.rechargeStock;
+            //Util.PlaySound(FireVoidspikes.attackSoundString, self.gameObject);
+            if (lunarShardMuzzleFlash != null)
+            {
+                EffectManager.SimpleMuzzleFlash(lunarShardMuzzleFlash, self.gameObject, "Head", false);
+            }
+            else
+            {
+                Debug.Log("muzzleflash null");
+            }
+            Ray aimRay = new Ray(self.inputBank.aimOrigin, self.inputBank.aimDirection);
 
-                int shardCount = bonusShards + (int)Mathf.CeilToInt(skillCD / (skillStock * secondsPerShard));
-                if (lunarShardProjectile != null)
+            int shardCount = bonusShards + (int)Mathf.CeilToInt(skillCD / (skillStock * secondsPerShard));
+            if (lunarShardProjectile != null)
+            {
+                bool crit = Util.CheckRoll(self.crit, self.master);
+                for (int i = 0; i < shardCount; i++)
                 {
-                    bool crit = Util.CheckRoll(self.crit, self.master);
-                    for (int i = 0; i < shardCount; i++)
+                    float bonusYaw = UnityEngine.Random.Range(-1f, 1f);
+                    float bonusPitch = UnityEngine.Random.Range(-1f, 1f);
+                    float projectileSpeed = 200 * (0.3f * (i + 1));
+
+                    Vector3 forward = Util.ApplySpread(aimRay.direction, 0f, 0f, 1f, 1f, bonusYaw * i, bonusPitch * i);
+                    FireProjectileInfo fpi = new FireProjectileInfo
                     {
-                        float bonusYaw = UnityEngine.Random.Range(-1f, 1f);
-                        float bonusPitch = UnityEngine.Random.Range(-1f, 1f);
-                        float projectileSpeed = 200 * (0.3f * (i + 1));
-
-                        Vector3 forward = Util.ApplySpread(aimRay.direction, 0f, 0f, 1f, 1f, bonusYaw * i, bonusPitch * i);
-                        FireProjectileInfo fpi = new FireProjectileInfo
-                        {
-                            projectilePrefab = lunarShardProjectile,
-                            position = aimRay.origin,
-                            rotation = Util.QuaternionSafeLookRotation(forward),
-                            owner = self.gameObject,
-                            damage = self.damage * shardDamageCoefficient,
-                            force = 0,
-                            crit = crit,
-                            damageColorIndex = DamageColorIndex.Item,
-                            speedOverride = projectileSpeed,
-                            useSpeedOverride = true,
-                            damageTypeOverride = damageType
-                        };
-                        ProjectileManager.instance.FireProjectile(fpi);
-                    }
+                        projectilePrefab = lunarShardProjectile,
+                        position = aimRay.origin,
+                        rotation = Util.QuaternionSafeLookRotation(forward),
+                        owner = self.gameObject,
+                        damage = self.damage * shardDamageCoefficient,
+                        force = 0,
+                        crit = crit,
+                        damageColorIndex = DamageColorIndex.Item,
+                        speedOverride = projectileSpeed,
+                        useSpeedOverride = true,
+                        damageTypeOverride = damageType
+                    };
+                    ProjectileManager.instance.FireProjectile(fpi);
                 }
-                else
-                {
-                    Debug.Log("lunarshard null");
-                }
-                
+            }
+            else
+            {
+                Debug.Log("lunarshard null");
             }
         }
     }

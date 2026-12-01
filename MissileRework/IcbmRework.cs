@@ -44,6 +44,7 @@ namespace MissileRework
 
         private void DisableICBM()
         {
+            MoreProjectilesModule.VotesToRemoveVanillaIcbm++;
             AssetReferenceT<ItemDef> ref1 = new AssetReferenceT<ItemDef>(RoR2BepInExPack.GameAssetPaths.Version_1_39_0.RoR2_DLC1_MoreMissile.MoreMissile_asset);
             AssetAsyncReferenceManager<ItemDef>.LoadAsset(ref1).Completed += (ctx) =>
             {

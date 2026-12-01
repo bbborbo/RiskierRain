@@ -48,7 +48,7 @@ namespace MissileRework
             GetHitBehavior += AtgReworkLogic;
 
             LanguageAPI.Add("ITEM_MISSILE_NAME", "AtG Missile Mk.3");
-            LanguageAPI.Add("ITEM_MISSILE_PICKUP", "Watch for the backblast.");
+            LanguageAPI.Add("ITEM_MISSILE_PICKUP", "Fire a flurry of missiles on hit. Watch for the backblast.");
             LanguageAPI.Add("ITEM_MISSILE_DESC", 
                 $"<style=cIsDamage>{procChance}%</style> chance to fire a volley of missiles on hit " +
                 $"for <style=cIsDamage>{missileTotalDamageBase.AsPercent()} TOTAL damage</style> " +

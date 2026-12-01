@@ -135,6 +135,7 @@ namespace SwanSongExtended.Changes
                             if(context.purchasedObject.TryGetComponent(out sspc) == false)
                                 sspc = context.purchasedObject.AddComponent<SuperScrapPaymentController>();
 
+                            sspc.triggerOnKills = true;
                             sspc.paymentCreditsRemaining = printerCredit - cost;
                         }
 

@@ -85,7 +85,7 @@ namespace RiskierRain.Changes
 
             //FreeBonusArmor();
             QuickSection(ChangeSaferSpaces, "Items : Safer Spaces");
-            //FuckingFixInfusion();
+            FuckingFixInfusion();
             QuickSection(ChangeTopazBrooch, "Items : Topaz Brooch");
             QuickSection(ChangeEclipseLite, "Items : Eclipse Lite");
             QuickSection(ChangeWarpedEcho, "Items : Warped Echo");

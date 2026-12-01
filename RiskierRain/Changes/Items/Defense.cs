@@ -278,7 +278,8 @@ namespace RiskierRain.Changes
         #endregion
 
         #region infusion
-        public static float newInfusionBaseHealth = 40;
+        public static float newInfusionBaseHealth = 150;
+        public static float newInfusionLevelScaling = 0.3f;
 
         public static void FuckingFixInfusion()
         {
@@ -316,13 +317,13 @@ namespace RiskierRain.Changes
             c.Emit(OpCodes.Ldloc, attackerBodyLoc); //body loc
             c.EmitDelegate<Func<int, int, RoR2.CharacterBody, int>>((currentInfusionCap, infusionCount, body) =>
             {
-                float newInfusionCap = 100 * infusionCount;
+                float newInfusionCap = newInfusionBaseHealth * infusionCount;
 
-                if (body != null)
+                if (body != null && newInfusionLevelScaling > 0)
                 {
-                    float levelBonus = 1 + 0.3f * (body.level - 1);
+                    float levelBonus = newInfusionLevelScaling * (body.level - 1);
 
-                    newInfusionCap = newInfusionBaseHealth * levelBonus * infusionCount;
+                    newInfusionCap = newInfusionBaseHealth * (1 + levelBonus) * infusionCount;
                 }
 
                 return (int)newInfusionCap;

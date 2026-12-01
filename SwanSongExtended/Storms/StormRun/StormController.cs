@@ -58,8 +58,10 @@ namespace SwanSongExtended.Storms
         public void Awake()
         {
             bossHealthBarActive = false;
-            combatDirector = GetComponent<CombatDirector>();
-            combatDirector.enabled = false;
+            if(TryGetComponent(out combatDirector))
+            {
+                combatDirector.enabled = false;
+            }
             mainStateMachine = EntityStateMachine.FindByCustomName(this.gameObject, StormsCore.esmStormName);//GetComponent<EntityStateMachine>();
 
             BossGroup.onBossGroupStartServer += CheckForBossHealthBar;
@@ -294,14 +296,13 @@ namespace SwanSongExtended.Storms
             {
                 if (EliteModule.enableStormElites.Value == false)
                     return;
+                if (!NetworkServer.active)
+                    return;
                 if (stormController.combatDirector == null)
                 {
                     Debug.LogError("StormController: Combat Director null!");
                     return;
                 }
-
-                if (!NetworkServer.active)
-                    return;
                 if (stormController.combatDirector.enabled)
                     return;
                 stormController.combatDirector.enabled = true;
@@ -466,8 +467,13 @@ namespace SwanSongExtended.Storms
 
             private void AddShelterPerimeterStrikes()
             {
+                if (ShelterProviderBehavior.readOnlyInstancesList == null || ShelterProviderBehavior.readOnlyInstancesList.Count <= 0)
+                    return;
+
                 foreach (ShelterProviderBehavior shelter in ShelterProviderBehavior.readOnlyInstancesList)
                 {
+                    if (shelter == null)
+                        continue;
                     if (shelter.fallbackRadius <= 1)
                         continue;
                     if (shelter.isHazardZone)

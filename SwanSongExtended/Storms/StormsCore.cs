@@ -197,6 +197,7 @@ namespace SwanSongExtended.Storms
                     if(stormDirector != null)
                     {
                         stormDirector.enabled = true;
+                        //stormDirector.onSpawnedServer.AddListener(OnStormDirectorSpawnServer);
                     }
                     shouldReenableStormDirector = false;
                 }
@@ -214,6 +215,7 @@ namespace SwanSongExtended.Storms
                 {
                     shouldReenableStormDirector = stormDirector.enabled;
                     stormDirector.enabled = false;
+                    //stormDirector.onSpawnedServer.RemoveListener(OnStormDirectorSpawnServer);
                 }
             }
             orig(self);
@@ -483,24 +485,24 @@ namespace SwanSongExtended.Storms
 
         private static void CreateStormEliteTiers()
         {
-            StormEliteT1 = new EliteTierDef();
-            StormEliteT1.costMultiplier = 2;
-            StormEliteT1.canSelectWithoutAvailableEliteDef = false;
-            StormEliteT1.isAvailable = ((SpawnCard.EliteRules rules) => rules == SpawnCard.EliteRules.Default && StormRunBehavior.instance && StormRunBehavior.hasBegunStorm);
-            StormEliteT1.eliteTypes = new EliteDef[0];
-            EliteAPI.AddCustomEliteTier(StormEliteT1);
-
-            StormEliteT2 = new EliteTierDef();
-            StormEliteT2.costMultiplier = 2;
-            StormEliteT2.canSelectWithoutAvailableEliteDef = false;
-            StormEliteT2.isAvailable = ((SpawnCard.EliteRules rules) => rules == SpawnCard.EliteRules.Default && StormRunBehavior.instance && StormRunBehavior.hasBegunStorm &&
-                    !SwanSongPlugin.is2R4RLoaded ? (Run.instance.loopClearCount > 0) :
-                    ((Run.instance.stageClearCount >= 10 && rules == SpawnCard.EliteRules.Default && Run.instance.selectedDifficulty <= DifficultyIndex.Easy)
-                    || (Run.instance.stageClearCount >= 5 && rules == SpawnCard.EliteRules.Default && Run.instance.selectedDifficulty == DifficultyIndex.Normal)
-                    || (Run.instance.stageClearCount >= 3 && rules == SpawnCard.EliteRules.Default && Run.instance.selectedDifficulty == DifficultyIndex.Hard)
-                    || (Run.instance.stageClearCount >= 3 && rules == SpawnCard.EliteRules.Default && Run.instance.selectedDifficulty > DifficultyIndex.Hard)));
-            StormEliteT2.eliteTypes = new EliteDef[0];
-            //EliteAPI.AddCustomEliteTier(StormT2);
+            //StormEliteT1 = new EliteTierDef();
+            //StormEliteT1.costMultiplier = 2;
+            //StormEliteT1.canSelectWithoutAvailableEliteDef = false;
+            //StormEliteT1.isAvailable = ((SpawnCard.EliteRules rules) => rules == SpawnCard.EliteRules.Default && StormRunBehavior.instance && StormRunBehavior.hasBegunStorm);
+            //StormEliteT1.eliteTypes = new EliteDef[0];
+            //EliteAPI.AddCustomEliteTier(StormEliteT1);
+            //
+            //StormEliteT2 = new EliteTierDef();
+            //StormEliteT2.costMultiplier = 2;
+            //StormEliteT2.canSelectWithoutAvailableEliteDef = false;
+            //StormEliteT2.isAvailable = ((SpawnCard.EliteRules rules) => rules == SpawnCard.EliteRules.Default && StormRunBehavior.instance && StormRunBehavior.hasBegunStorm &&
+            //        !SwanSongPlugin.is2R4RLoaded ? (Run.instance.loopClearCount > 0) :
+            //        ((Run.instance.stageClearCount >= 10 && rules == SpawnCard.EliteRules.Default && Run.instance.selectedDifficulty <= DifficultyIndex.Easy)
+            //        || (Run.instance.stageClearCount >= 5 && rules == SpawnCard.EliteRules.Default && Run.instance.selectedDifficulty == DifficultyIndex.Normal)
+            //        || (Run.instance.stageClearCount >= 3 && rules == SpawnCard.EliteRules.Default && Run.instance.selectedDifficulty == DifficultyIndex.Hard)
+            //        || (Run.instance.stageClearCount >= 3 && rules == SpawnCard.EliteRules.Default && Run.instance.selectedDifficulty > DifficultyIndex.Hard)));
+            //StormEliteT2.eliteTypes = new EliteDef[0];
+            ////EliteAPI.AddCustomEliteTier(StormT2);
         }
 
         private static void CreateStormsRunBehaviorPrefab()
@@ -521,7 +523,7 @@ namespace SwanSongExtended.Storms
             bool directorInstanceFound = false;
             foreach (MonoBehaviour component in components)
             {
-                if (component is CombatDirector cd && directorInstanceFound == false)
+                if (EliteModule.enableStormElites.Value == true && component is CombatDirector cd && directorInstanceFound == false)
                 {
                     cd.creditMultiplier = stormDirectorCreditGainMultiplier;
                     cd.eliteBias = float.PositiveInfinity;

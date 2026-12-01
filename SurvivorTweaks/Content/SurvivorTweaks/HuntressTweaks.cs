@@ -5,6 +5,7 @@ using EntityStates.Huntress.Weapon;
 using Mono.Cecil.Cil;
 using MonoMod.Cil;
 using R2API;
+using RainrotSharedUtils;
 using RoR2;
 using RoR2.Projectile;
 using RoR2.Skills;
@@ -16,6 +17,7 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.Networking;
+using static RainrotSharedUtils.Styling;
 
 namespace SurvivorTweaks.SurvivorTweaks
 {
@@ -31,6 +33,13 @@ namespace SurvivorTweaks.SurvivorTweaks
         [AutoConfig("Secondary (Laser Glaive) : Damage Multiplier Per Bounce", "Exponential. Vanilla is 1.1", 1.1f)]
         public static float glaiveBounceDamage = 1.1f; //1.1f
 
+        [AutoConfig("Secondary (Laser Cyclone) : Damage Coefficient", "Expressed as a percentage (eg 4.0 is 4.0%). Vanilla is 6.0", 4.0f)]
+        public static float cycloneDamage = 4.0f;//6.0f
+        [AutoConfig("Secondary (Laser Cyclone) : Damage Coefficient Per Combo", "Expressed as a percentage (eg 2.0 is 200%). Vanilla is 6.0", 2.0f)]
+        public static float cycloneDamagePerCombo = 2.0f;//6.0f
+        [AutoConfig("Secondary (Laser Cyclone) : Damage Coefficient", "Expressed as a percentage (eg 4.0 is 4.0%). Vanilla is 6.0", 4.0f)]
+        public static float cycloneBaseCooldown = 3.0f; //3.0f
+
         [AutoConfig("Special : Armor Boost While Aiming", 
             "If true, Huntress gains a small armor boost (value unbeknownst to me) while aiming either of her Special abilities. Vanilla is false", true)]
         public static bool huntressUltProtection = true;
@@ -39,7 +48,7 @@ namespace SurvivorTweaks.SurvivorTweaks
         public static float arrowRainCooldown = 22; //12
         [AutoConfig("Special (Arrow Rain) : Damage Area Radius", "Expressed in meters. Vanilla is 7.5", 14f)]
         public static float arrowRainRadius = 14; // 7.5f
-        [AutoConfig("Special (Arrow Rain) : Tick Proc Coefficient", "Vanilla is 0.2", 0.3f)]
+        [AutoConfig("Special (Arrow Rain) : Tick Proc Coefficient", "Vanilla is 0.7", 0.3f)]
         public static float arrowRainProcCoeff = 0.3f; //0.2f
         [AutoConfig("Special (Arrow Rain) : Damage Coefficient Per Second", "Expressed as a percentage (eg 4.0 is 400%). Vanilla is 3.3", 4f)]
         public static float arrowRainDamageCoeffPerSecond = 4f; //3.3f
@@ -73,18 +82,17 @@ namespace SurvivorTweaks.SurvivorTweaks
                 body.baseDamage = baseDamage;
                 body.levelDamage = body.baseDamage * 0.2f;
 
-                ChangeVanillaPrimary(primary);
-                ChangeVanillaSecondaries(secondary);
-                ChangeVanillaUtilities(utility);
-                ChangeVanillaSpecials(special);
             });
+            ChangeVanillaPrimary();
+            ChangeVanillaSecondaries();
+            ChangeVanillaUtilities();
+            ChangeVanillaSpecials();
         }
 
-        private void ChangeVanillaPrimary(SkillFamily family)
+        private void ChangeVanillaPrimary()
         {
         }
-
-        private void ChangeVanillaSecondaries(SkillFamily family)
+        private void ChangeVanillaSecondaries()
         {
             LanguageAPI.Add("HUNTRESS_SECONDARY_DESCRIPTION", $"Throw a seeking glaive that bounces " +
                 $"up to <style=cIsDamage>6</style> times " +
@@ -93,6 +101,48 @@ namespace SurvivorTweaks.SurvivorTweaks
             On.EntityStates.Huntress.HuntressWeapon.ThrowGlaive.OnEnter += BuffGlaive;
             On.RoR2.Orbs.LightningOrb.PickNextTarget += ChangeGlaiveTargeting;
             On.RoR2.Orbs.LightningOrb.Begin += ChangeGlaiveProperties;
+
+
+            On.EntityStates.Huntress.HuntressWeapon.ThrowCycloneKickable.OnEnter += ThrowCycloneKickable_OnEnter;
+            IL.EntityStates.Huntress.HuntressWeapon.CatchCyclone.FixedUpdate += CatchCyclone_FixedUpdate;
+            SharedUtilsPlugin.LoadAsync<SkillDef>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_Huntress.Skills_Huntress_LaserCyclone_asset, (laserCyclone) =>
+            {
+                laserCyclone.keywordTokens = new string[] { SharedUtilsPlugin.monoTriggerKeywordToken };
+                laserCyclone.baseMaxStock = 1;
+                laserCyclone.bonusStockMultiplier = 1;
+                laserCyclone.baseRechargeInterval = cycloneBaseCooldown;
+            });
+            LanguageAPI.Add("HUNTRESS_SECONDARY_ALT_DESCRIPTION", 
+                $"{UtilityColor("Mono-Trigger")}. Throw a spinning glaive for <style=cIsDamage>{cycloneDamagePerCombo.AsPercent()} damage per second</style>. " +
+                $"When catching the glaive, repeat the input to charge the cyclone. " +
+                $"Damage increases by <style=cIsDamage>+{cycloneDamagePerCombo.AsPercent()}</style> per charge.");
+        }
+
+        private void CatchCyclone_FixedUpdate(ILContext il)
+        {
+            ILCursor c = new ILCursor(il);
+
+            int matches = 0;
+            while (c.TryGotoNext(MoveType.After,
+                x => x.MatchLdloc(out _),
+                x => x.MatchCallOrCallvirt<GenericSkill>("get_stock"))
+                )
+            {
+                c.Emit(OpCodes.Pop);
+                c.Emit(OpCodes.Ldc_I4, 676767);
+                matches++;
+            }
+            Debug.LogError("Lasyer Cyclone stock matches: [" + matches + "/2]");
+        }
+
+        private void ThrowCycloneKickable_OnEnter(On.EntityStates.Huntress.HuntressWeapon.ThrowCycloneKickable.orig_OnEnter orig, ThrowCycloneKickable self)
+        {
+            if(self.isAuthority && self.isKick == false)
+            {
+                self.comboCounter = (byte)self.skillLocator.secondary.stock;
+                self.skillLocator.secondary.RemoveAllStocks();
+            }
+            orig(self);
         }
 
         private void ChangeGlaiveProperties(On.RoR2.Orbs.LightningOrb.orig_Begin orig, RoR2.Orbs.LightningOrb self)
@@ -142,11 +192,11 @@ namespace SurvivorTweaks.SurvivorTweaks
             orig(self);
         }
 
-        private void ChangeVanillaUtilities(SkillFamily family)
+        private void ChangeVanillaUtilities()
         { 
         }
 
-        void ChangeVanillaSpecials(SkillFamily family)
+        void ChangeVanillaSpecials()
         {
             if (huntressUltProtection)
             {
@@ -154,12 +204,14 @@ namespace SurvivorTweaks.SurvivorTweaks
                 On.EntityStates.Huntress.BaseArrowBarrage.OnExit += RemoveHuntressUltProtection;
             }
 
+            SharedUtilsPlugin.LoadAsync<SkillDef>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_Huntress.HuntressBodyArrowRain_asset, (arrowRain) =>
+            {
+                arrowRain.baseRechargeInterval = arrowRainCooldown;
+            });
             SurvivorTweaksPlugin.LoadAsync<GameObject>(RoR2BepInExPack.GameAssetPaths.Version_1_39_0.RoR2_Base_Huntress.HuntressArrowRain_prefab, (arrowRainPrefab) =>
             {
-                family.variants[0].skillDef.baseRechargeInterval = arrowRainCooldown;
                 ArrowRain.arrowRainRadius = arrowRainRadius;
 
-                arrowRainPrefab.transform.localScale = Vector3.one * 2 * arrowRainRadius;
                 ProjectileDotZone arrowRainDotZone = arrowRainPrefab.GetComponent<ProjectileDotZone>();
                 if (arrowRainDotZone != null)
                 {
@@ -174,10 +226,12 @@ namespace SurvivorTweaks.SurvivorTweaks
                 $"Target an area to rain arrows, <style=cIsUtility>slowing</style> all enemies and " +
                 $"dealing <style=cIsDamage>{Tools.ConvertDecimal(arrowRainDamageCoeffPerSecond)} damage per second</style>.");
 
-            SkillDef ballista = family.variants[1].skillDef;
-            ballista.baseRechargeInterval = ballistaCooldown;
-            if(ballistaSlayer)
-                ballista.keywordTokens = new string[] { "KEYWORD_SLAYER" };
+            SharedUtilsPlugin.LoadAsync<SkillDef>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_Huntress.HuntressBodyArrowRain_asset, (ballista) =>
+            {
+                ballista.baseRechargeInterval = ballistaCooldown;
+                if (ballistaSlayer)
+                    ballista.keywordTokens = new string[] { "KEYWORD_SLAYER" };
+            });
             On.EntityStates.GenericBulletBaseState.OnEnter += BallistaBuff;
             if(ballistaSlayer)
                 On.EntityStates.Huntress.Weapon.FireArrowSnipe.ModifyBullet += BallistaDamageType;

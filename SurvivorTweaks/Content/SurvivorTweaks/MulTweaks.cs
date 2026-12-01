@@ -138,6 +138,7 @@ namespace SurvivorTweaks.SurvivorTweaks
                 scrapGun.resetCooldownTimerOnUse = scrapResetCooldown;
                 scrapGun.attackSpeedBuffsRestockSpeed = true;
                 scrapGun.baseRechargeInterval = scrapCooldown;
+                scrapGun.keywordTokens = new string[] { "KEYWORD_RAPID" };
             });
 
             SurvivorTweaksPlugin.LoadAsync<GameObject>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_Toolbot.ToolbotGrenadeLauncherProjectile_prefab, (scrapGrenade) =>
@@ -162,6 +163,7 @@ namespace SurvivorTweaks.SurvivorTweaks
                     scrapAntiGravity.antiGravityCoefficient = scrapGravity;
                 }
             });
+            LanguageAPI.Add("TOOLBOT_PRIMARY_ALT2_DESCRIPTION", $"{UtilityColor("Rapid")}. Fire a rocket that explodes for <style=cIsDamage>360% damage</style>. Hold up to 4."); 
             #endregion
 
             #region saw

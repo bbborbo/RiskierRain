@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
-using static SurvivorTweaks.Modules.Language.Styling;
+using static RainrotSharedUtils.Styling;
 using SurvivorTweaks.States.Loader;
 using RoR2.Skills;
 using UnityEngine.AddressableAssets;

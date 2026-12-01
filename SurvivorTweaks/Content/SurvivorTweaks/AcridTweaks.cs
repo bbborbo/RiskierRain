@@ -19,7 +19,7 @@ using UnityEngine.AddressableAssets;
 using static R2API.DamageAPI;
 using RainrotSharedUtils.Components;
 using static RoR2.DotController;
-using static SurvivorTweaks.Modules.Language.Styling;
+using static RainrotSharedUtils.Styling;
 
 namespace SurvivorTweaks.SurvivorTweaks
 {

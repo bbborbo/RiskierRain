@@ -16,10 +16,10 @@ using System.Linq;
 using UnityEngine.AddressableAssets;
 using RoR2.ExpansionManagement;
 using static R2API.DamageAPI;
-using static SurvivorTweaks.Modules.Language.Styling;
 using static MoreStats.OnHit;
 using static R2API.RecalculateStatsAPI;
 using SurvivorTweaks.SurvivorTweaks;
+using static RainrotSharedUtils.Styling;
 
 namespace SurvivorTweaks.Modules
 {

@@ -16,7 +16,6 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
-using static SurvivorTweaks.Modules.Language.Styling;
 
 namespace SurvivorTweaks.SurvivorTweaks
 {
@@ -94,7 +93,7 @@ namespace SurvivorTweaks.SurvivorTweaks
             LanguageAPI.Add(nade.skillDescriptionToken, 
                 $"<style=cIsUtility>Agile</style>. <style=cIsDamage>Stunning</style>. " +
                 $"Fire <style=cIsDamage>{grenadeCount}</style> grenades that deal " +
-                $"<style=cIsDamage>{ConvertDecimal(grenadeDamage)} damage</style> each.");
+                $"<style=cIsDamage>{grenadeDamage.AsPercent()} damage</style> each.");
 
             On.EntityStates.Engi.EngiWeapon.ChargeGrenades.OnEnter += ChargeGrenadeBuff;
             On.EntityStates.Engi.EngiWeapon.FireGrenades.OnEnter += GrenadeStats;

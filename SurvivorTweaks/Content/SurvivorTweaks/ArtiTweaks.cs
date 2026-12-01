@@ -11,6 +11,7 @@ using System.Text;
 using UnityEngine;
 using static R2API.RecalculateStatsAPI;
 using UnityEngine.Networking;
+using static RainrotSharedUtils.Styling;
 
 namespace SurvivorTweaks.SurvivorTweaks
 {

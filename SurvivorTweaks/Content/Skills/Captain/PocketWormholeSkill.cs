@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using SurvivorTweaks.Modules;
-using static SurvivorTweaks.Modules.Language.Styling;
+using static RainrotSharedUtils.Styling;
 using R2API;
 
 namespace SurvivorTweaks.Skills

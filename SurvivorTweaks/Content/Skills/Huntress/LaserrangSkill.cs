@@ -11,7 +11,7 @@ using UnityEngine.Events;
 using EntityStates;
 using RoR2.Skills;
 using SurvivorTweaks.Modules;
-using static SurvivorTweaks.Modules.Language.Styling;
+using static RainrotSharedUtils.Styling;
 
 namespace SurvivorTweaks.Skills
 {

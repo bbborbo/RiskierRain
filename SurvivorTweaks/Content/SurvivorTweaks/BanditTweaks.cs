@@ -17,7 +17,6 @@ using static MoreStats.OnHit;
 using UnityEngine.AddressableAssets;
 using RainrotSharedUtils;
 using static R2API.RecalculateStatsAPI;
-using static SurvivorTweaks.Modules.Language.Styling;
 using SurvivorTweaks.Components;
 using MonoMod.Cil;
 using EntityStates;
@@ -25,6 +24,7 @@ using Mono.Cecil.Cil;
 using EntityStates.Bandit2.Weapon;
 using EntityStates.Toolbot;
 using EntityStates.Huntress.HuntressWeapon;
+using static RainrotSharedUtils.Styling;
 
 namespace SurvivorTweaks.SurvivorTweaks
 {

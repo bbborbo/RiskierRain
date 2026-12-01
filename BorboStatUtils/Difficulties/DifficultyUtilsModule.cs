@@ -337,7 +337,7 @@ namespace RainrotSharedUtils.Difficulties
         }
         public static float GetCompensatedDifficultyFraction()
         {
-            if (UseDifficultyStats == false || 
+            if (Run.instance == null || UseDifficultyStats == false || 
                 (CompensateRewardsForDifficultyScaling == false && CompensateRewardsForDifficultyBoost == false))
             {
                 return 1;

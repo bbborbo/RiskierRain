@@ -1,4 +1,7 @@
-﻿using RoR2;
+﻿using Mono.Cecil;
+using Mono.Cecil.Cil;
+using MonoMod.Cil;
+using RoR2;
 using RoR2.Projectile;
 using System;
 using System.Collections.Generic;
@@ -18,6 +21,59 @@ namespace MoreStats
             initialized = true;
 
             On.RoR2.GlobalEventManager.ProcessHitEnemy += GlobalEventManager_OnHitEnemy;
+            IL.RoR2.HealthComponent.TakeDamageProcess += HealthComponent_TakeDamageProcess;
+        }
+
+        public delegate void DamageHookEventHandler(HealthComponent victimHealthComponent, CharacterBody attackerBody, DamageInfo damageInfo, bool sureProc);
+        /// <summary>
+        /// Use this event to modify incoming damage. Changes made to this damageinfo will not pass to the proc chain
+        /// </summary>
+        public static event DamageHookEventHandler GetDamageBehavior; 
+        private static FieldReference ThatFuckingField;
+        private static TypeDefinition ThatFuckingStructThatIHate;
+        private static void HealthComponent_TakeDamageProcess(ILContext il)
+        {
+            ILCursor c = new ILCursor(il);
+
+            int evilStructLoc = 0;
+            bool b1 = c.TryGotoNext(MoveType.After,
+                x => x.MatchLdloca(out evilStructLoc),
+                x => x.MatchLdarg(0),
+                x => x.MatchStfld(out ThatFuckingField)
+                );
+            if(b1 == false)
+            {
+                MoreStatsPlugin.DebugBreakpoint(nameof(HealthComponent_TakeDamageProcess), 1);
+            }
+            c.Index = 0;
+            ThatFuckingStructThatIHate = ThatFuckingField.DeclaringType.Resolve();
+
+            bool b2 = c.TryGotoNext(MoveType.After,
+                x => x.MatchLdcI4((int)ProcType.SureProc),
+                x => x.MatchCallOrCallvirt<ProcChainMask>(nameof(ProcChainMask.HasProc)),
+                x => x.MatchStfld(out _)
+                );
+            if(b2 == false)
+            {
+                MoreStatsPlugin.DebugBreakpoint(nameof(HealthComponent_TakeDamageProcess), 2);
+                return;
+            }
+            c.Emit(OpCodes.Ldarg_0);
+            c.Emit(OpCodes.Ldloc_0);
+            c.Emit(OpCodes.Ldfld, ThatFuckingStructThatIHate.Fields[1]);
+            c.Emit(OpCodes.Ldloc_0);
+            c.Emit(OpCodes.Ldfld, ThatFuckingStructThatIHate.Fields[2]);
+            c.Emit(OpCodes.Ldloc_0);
+            c.Emit(OpCodes.Ldfld, ThatFuckingStructThatIHate.Fields[3]);
+            c.EmitDelegate<Action<HealthComponent, CharacterBody, DamageInfo, bool>>((victimHealthComponent, attackerBody, damageInfo, sureProc) =>
+            {
+                GetDamageBehavior?.Invoke(victimHealthComponent, attackerBody, damageInfo, sureProc);
+            });
+        }
+
+        internal static bool LocalCheckRoll(float percentChance, CharacterMaster master, bool sureProc)
+        {
+            return sureProc || Util.CheckRoll(percentChance, master);
         }
 
         public delegate void HitHookEventHandler(CharacterBody attackerBody, DamageInfo damageInfo, CharacterBody victimBody);

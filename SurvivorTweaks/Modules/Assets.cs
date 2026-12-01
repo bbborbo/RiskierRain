@@ -149,6 +149,16 @@ namespace SurvivorTweaks.Modules
                 Color.yellow, false, false);
         }
 
+        #region aco
+        public static BuffDef acoExecutionDebuff;
+        internal static void AddAcoReworkAssets()
+        {
+            acoExecutionDebuff = Content.CreateAndAddBuff("bdAcoExecute", null, Color.black, false, true);
+            acoExecutionDebuff.flags |= BuffDef.Flags.ExcludeFromNoxiousThorns;
+            acoExecutionDebuff.isHidden = true;
+        }
+        #endregion
+
         #region rex
         public const string RexRoboHealthKeyword = "Protocol";
         public const string RexRoboHealthKeywordToken = "KEYWORD_ROBOHEALTH";

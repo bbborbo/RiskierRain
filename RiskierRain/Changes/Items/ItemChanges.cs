@@ -75,9 +75,13 @@ namespace RiskierRain.Changes
             }
 
             #region ehp
-            BaseStats.BarrierDecayStaticMaxHealthTime = 30f;// BarrierDecayRateStatic.Value; //30f
-            BaseStats.BarrierHighDecayFactor = 5f;// BarrierDecayHighFactor.Value; //3f
-            BaseStats.BarrierLowDecayFactor = 0.33f;// BarrierDecayLowFactor.Value; //0.5f
+            QuickSection(ChangeBarrierDecay, ": Barrier Decay Rate");
+            void ChangeBarrierDecay()
+            {
+                BaseStats.BarrierDecayStaticMaxHealthTime = 30f;// BarrierDecayRateStatic.Value; //30f
+                BaseStats.BarrierHighDecayFactor = 5f;// BarrierDecayHighFactor.Value; //3f
+                BaseStats.BarrierLowDecayFactor = 0.33f;// BarrierDecayLowFactor.Value; //0.5f
+            }
 
             //FreeBonusArmor();
             QuickSection(ChangeSaferSpaces, "Items : Safer Spaces");

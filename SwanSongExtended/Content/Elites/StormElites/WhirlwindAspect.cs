@@ -416,8 +416,9 @@ namespace SwanSongExtended.Elites
                 }
                 else
                 {
-                    victimBody.AddTimedBuff(strippedDebuff, strippedDuration * damageInfo.procCoefficient);
-                    victimBody.ExtendTimedBuffIfPresent(strippedDebuff, strippedDuration * damageInfo.procCoefficient);
+                    float dur = strippedDuration * damageInfo.procCoefficient;
+                    victimBody.AddTimedBuff(strippedDebuff, dur);
+                    victimBody.SetTimedBuffDurationIfPresent(strippedDebuff, dur, true);
                 }
             }
         }

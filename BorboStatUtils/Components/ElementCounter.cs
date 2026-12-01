@@ -15,16 +15,18 @@ namespace RainrotSharedUtils.Components
         {
             if (SkillCatalog.skillsDefined.available)
             {
-                skillIndexToElement.Add(skillDef.skillIndex, element);
+                if (skillIndexToElement.TryAdd(skillDef.skillIndex, element) == false)
+                {
+                    Debug.LogError($"Error assigning element to skill [{skillDef.skillName}]! Skill index already has an element assigned. Overriding element.");
+                    skillIndexToElement[skillDef.skillIndex] = element;
+                }
                 return;
             }
             if (skillToElementPreLoad == null)
                 skillToElementPreLoad = new Dictionary<SkillDef, CounterElement>();
 
-            if (skillToElementPreLoad.ContainsKey(skillDef))
+            if (skillToElementPreLoad.TryAdd(skillDef, element) == false)
                 skillToElementPreLoad[skillDef] = element;
-            else
-                skillToElementPreLoad.Add(skillDef, element);
         }
         internal static Dictionary<SkillDef, CounterElement> skillToElementPreLoad { get; private set; }
         public static Dictionary<int, CounterElement> skillIndexToElement = new Dictionary<int, CounterElement>();
@@ -158,11 +160,8 @@ namespace RainrotSharedUtils.Components
         {
             if (map == null || map.Count == 0)
                 return;
-            foreach (KeyValuePair<CounterElement, Power> kvp in map)
-            {
-                CounterElement elem = kvp.Key;
-                map[elem] = Power.None;
-            }
+            //this method is kind of redundant now but whatevs
+            map.Clear();
         }
 
 

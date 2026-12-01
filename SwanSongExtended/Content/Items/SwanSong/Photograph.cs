@@ -19,6 +19,9 @@ using RoR2BepInExPack.GameAssetPathsBetter;
 using RoR2BepInExPack.Utilities;
 using static SwanSongExtended.Items.Photograph;
 using static RainrotSharedUtils.MacroUtils.MacroUtilsModule;
+using System.Reflection;
+using MonoMod.RuntimeDetour;
+using RainrotSharedUtils;
 
 [assembly: HG.Reflection.SearchableAttribute.OptIn]
 
@@ -26,6 +29,7 @@ namespace SwanSongExtended.Items
 {
     class Photograph : ItemBase<Photograph>
     {
+        public static ItemTag DoNotPrint;
         public override bool CanBeRental => false;
         public static WeightedSelection<string> printerSpawncardPaths;
         public static bool includeDeploys = true;
@@ -66,6 +70,7 @@ namespace SwanSongExtended.Items
 
         public override void Init()
         {
+            DoNotPrint = ItemAPI.AddItemTag(nameof(DoNotPrint));
             photographCritBuff = Content.CreateAndAddBuff(
                 "bdPhotographCrit",
                 Addressables.LoadAssetAsync<Sprite>("RoR2/Base/CritOnUse/texBuffFullCritIcon.tif").WaitForCompletion(),
@@ -79,6 +84,7 @@ namespace SwanSongExtended.Items
             printerSpawncardPaths.AddChoice(RoR2_Base_DuplicatorLarge.iscDuplicatorLarge_asset, 4);
             printerSpawncardPaths.AddChoice(RoR2_Base_DuplicatorMilitary.iscDuplicatorMilitary_asset, 2);
             base.Init();
+            ItemAPI.ApplyTagToItem(nameof(DoNotPrint), ItemsDef);
         }
 
         public override void Hooks()
@@ -88,6 +94,68 @@ namespace SwanSongExtended.Items
             On.RoR2.Items.MultiShopCardUtils.OnNonMoneyPurchase += PhotographOnNonMoneyPurchase;
             //RoR2.SceneDirector.onPostPopulateSceneServer += PhotographForcedPrinter;
             GetStatCoefficients += PhotographCritBonus;
+            ///RoR2.UI.LogBook.LogBookController+<>c.<>9__94_3
+            //RoR2.CostTypeCatalog.<Init>g__PayCostItems|6_2
+            var method = typeof(CostTypeCatalog)
+                .GetMethod("<Init>g__PayCostItems|6_2", (BindingFlags)(-1));
+            ILHook doNotThePhoto = new ILHook(method, DoNotThePhoto);
+            On.RoR2.CostTypeCatalog.Init += CTCInit;
+        }
+
+        private void CTCInit(On.RoR2.CostTypeCatalog.orig_Init orig)
+        {
+            orig();
+        }
+
+        private static void DoNotThePhoto(ILContext il)
+        {
+            ILCursor c = new ILCursor(il);
+
+            int currentLoc = 9;
+            bool b1 = 
+                c.TryGotoNext(MoveType.Before, x => x.MatchLdfld<RoR2.CostTypeDef.PayCostContext>(nameof(RoR2.CostTypeDef.PayCostContext.avoidedItemIndex)))
+                && c.TryGotoPrev(MoveType.After, x => x.MatchStloc(out currentLoc));
+            if(b1 == false)
+            {
+                SharedUtilsPlugin.DebugBreakpoint(nameof(DoNotThePhoto));
+                return;
+            }
+            c.Emit(OpCodes.Ldloc, currentLoc);
+            c.Emit(OpCodes.Ldarg_0);
+            c.EmitDelegate<Func<ItemIndex, CostTypeDef.PayCostContext, ItemIndex>>((currentIndex, context) =>
+            {
+                ///this could be optimized with a list of item indices that are DoNotPrint but....
+                if (IsDoNotPrint(currentIndex) == false)
+                    return currentIndex;
+                if (DoesNotHaveEnoughNonRemovableItems(context.activatorInventory, context.cost, currentIndex))
+                    return currentIndex;
+                return context.avoidedItemIndex;
+
+                bool DoesNotHaveEnoughNonRemovableItems(Inventory inv, int cost, ItemIndex itemIndexToIgnore = ItemIndex.None)
+                {
+                    int total = 0;
+                    foreach(ItemIndex index in inv.itemAcquisitionOrder)
+                    {
+                        if (index == itemIndexToIgnore)
+                            continue;
+                        if (IsDoNotPrint(index))
+                            continue;
+                        if (inv._disabledItems.Contains(index))
+                            continue;
+
+                        total += inv.GetItemCountPermanent(index);
+                        if (total >= cost)
+                            return false;
+                    }
+                    return true;
+                }
+
+                bool IsDoNotPrint(ItemIndex item)
+                {
+                    return ItemCatalog.GetItemDef(item).ContainsTag(DoNotPrint);
+                }
+            });
+            c.Emit(OpCodes.Stloc, currentLoc);
         }
 
         private void PhotographOnNonMoneyPurchase(On.RoR2.Items.MultiShopCardUtils.orig_OnNonMoneyPurchase orig, CostTypeDef.PayCostContext context)
@@ -309,7 +377,8 @@ namespace SwanSongExtended.Items
                 return;
             }
             int count = (int)ItemBase.GetStackValue(Photograph.photographCritBase, Photograph.photographCritStack, stack);
-            body.SetBuffCount(Photograph.photographCritBuff.buffIndex, count * prints);
+            int maxPrints = (int)ItemBase.GetStackValue(photographMaxPrintsBase, photographMaxPrintsStack, stack);
+            body.SetBuffCount(Photograph.photographCritBuff.buffIndex, count * Mathf.Min(maxPrints, prints));
         }
     }
 

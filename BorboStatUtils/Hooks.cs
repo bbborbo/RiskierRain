@@ -1,12 +1,17 @@
-﻿using RainrotSharedUtils.Components;
+﻿using Mono.Cecil.Cil;
+using MonoMod.Cil;
+using MonoMod.RuntimeDetour;
+using RainrotSharedUtils.Components;
 using RainrotSharedUtils.Status;
 using RoR2;
 using RoR2.Skills;
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
+using static RainrotSharedUtils.SharedUtilsPlugin;
 
 [assembly: HG.Reflection.SearchableAttribute.OptIn]
 namespace RainrotSharedUtils
@@ -33,10 +38,67 @@ namespace RainrotSharedUtils
             On.RoR2.BuffWard.BuffTeam += ApplyDotWard;
             On.RoR2.Projectile.ProjectileOverlapLimitHits.CountOverlapHits += DecayProjectileOverlapDamage;
             On.RoR2.Projectile.ProjectileOverlapLimitHits.OnEnable += DecayProjectileRecordInitialDamage;
-            On.EntityStates.ShockState.OnExit += ShockSparkOnExit;
+            On.RoR2.SetStateOnHurt.SetShock += ApplyShockMarker;
+            On.EntityStates.ShockState.OnExit += ShockOnBreak;
             On.EntityStates.ShockState.OnEnter += ShockBuffEnter;
             On.RoR2.CharacterMaster.OnBodyStart += ElementCounterOnBodyStart;
             On.RoR2.CharacterMaster.OnBodyDestroyed += ElementCounterOnBodyDestroyed;
+
+            //RoR2.CostTypeCatalog.<Init>g__PayCostItems|6_2
+            var method = typeof(CostTypeCatalog)
+                .GetMethod("<Init>g__PayCostItems|6_2", (BindingFlags)(-1));
+            ILHook doNotThePhoto = new ILHook(method, DoNotThePhoto);
+        }
+
+        private static void DoNotThePhoto(ILContext il)
+        {
+            ILCursor c = new ILCursor(il);
+
+            int currentLoc = 9;
+            bool b1 =
+                c.TryGotoNext(MoveType.Before, x => x.MatchLdfld<RoR2.CostTypeDef.PayCostContext>(nameof(RoR2.CostTypeDef.PayCostContext.avoidedItemIndex)))
+                && c.TryGotoPrev(MoveType.After, x => x.MatchStloc(out currentLoc));
+            if (b1 == false)
+            {
+                SharedUtilsPlugin.DebugBreakpoint(nameof(DoNotThePhoto));
+                return;
+            }
+            c.Emit(OpCodes.Ldloc, currentLoc);
+            c.Emit(OpCodes.Ldarg_0);
+            c.EmitDelegate<Func<ItemIndex, CostTypeDef.PayCostContext, ItemIndex>>((currentIndex, context) =>
+            {
+                ///this could be optimized with a list of item indices that are DoNotPrint but....
+                if (IsDoNotPrint(currentIndex) == false)
+                    return currentIndex;
+                if (DoesNotHaveEnoughNonRemovableItems(context.activatorInventory, context.cost, currentIndex))
+                    return currentIndex;
+                return context.avoidedItemIndex;
+
+                bool DoesNotHaveEnoughNonRemovableItems(Inventory inv, int cost, ItemIndex itemIndexToIgnore = ItemIndex.None)
+                {
+                    int total = 0;
+                    foreach (ItemIndex index in inv.itemAcquisitionOrder)
+                    {
+                        if (index == itemIndexToIgnore)
+                            continue;
+                        if (IsDoNotPrint(index))
+                            continue;
+                        if (inv._disabledItems.Contains(index))
+                            continue;
+
+                        total += inv.GetItemCountPermanent(index);
+                        if (total >= cost)
+                            return false;
+                    }
+                    return true;
+                }
+
+                bool IsDoNotPrint(ItemIndex item)
+                {
+                    return ItemCatalog.GetItemDef(item).ContainsTag(PrinterProtection);
+                }
+            });
+            c.Emit(OpCodes.Stloc, currentLoc);
         }
 
         public static void ElementCounterOnBodyStart(On.RoR2.CharacterMaster.orig_OnBodyStart orig, CharacterMaster self, CharacterBody body)
@@ -149,9 +211,21 @@ namespace RainrotSharedUtils
         #endregion
 
         #region shock
-        private static void ShockSparkOnExit(On.EntityStates.ShockState.orig_OnExit orig, EntityStates.ShockState self)
+
+        private static void ApplyShockMarker(On.RoR2.SetStateOnHurt.orig_SetShock orig, SetStateOnHurt self, float duration)
         {
-            if (ShockUtilsModule.UseShockSparks)
+            if (NetworkServer.active && self.canBeStunned)
+            {
+                if (self.targetStateMachine.TryGetComponent(out CharacterBody body))
+                {
+                    body.AddTimedBuff(Assets.shockMarker, duration);
+                }
+            }
+            orig(self, duration);
+        }
+        private static void ShockOnBreak(On.EntityStates.ShockState.orig_OnExit orig, EntityStates.ShockState self)
+        {
+            if (ShockUtilsModule.UseShockChanges)
             {
                 //entry health fraction
                 float damageTaken = self.healthFraction - self.healthComponent.combinedHealthFraction;
@@ -163,8 +237,14 @@ namespace RainrotSharedUtils
                         CharacterBody attackerBody = lastHitAttacker.GetComponent<CharacterBody>();
                         if (attackerBody)
                         {
-                            Debug.Log("break make spark");
-                            NebulaPickup.CreateBoosterPickup(self.transform.position, attackerBody.teamComponent.teamIndex, RainrotSharedUtils.Assets.sparkBoosterObject, 1);
+                            if((self.outer.nextState is EntityStates.ShockState) == false)
+                                self.characterBody.ClearTimedBuffs(Assets.shockMarker);
+                            //Debug.Log("break make spark");
+                            //NebulaPickup.CreateBoosterPickup(self.transform.position, attackerBody.teamComponent.teamIndex, RainrotSharedUtils.Assets.sparkBoosterObject, 1);
+                            if (ShockUtilsModule.OnShockBreak != null)
+                            {
+                                ShockUtilsModule.OnShockBreak.Invoke(self.characterBody, attackerBody, damageTaken);
+                            }
                         }
                     }
                 }
@@ -174,7 +254,7 @@ namespace RainrotSharedUtils
 
         private static void ShockHit(On.RoR2.HealthComponent.orig_TakeDamageProcess orig, RoR2.HealthComponent self, RoR2.DamageInfo damageInfo)
         {
-            if (ShockUtilsModule.UseShockSparks && damageInfo.damageType.damageType.HasFlag(DamageType.Shock5s))
+            if (ShockUtilsModule.UseShockChanges && damageInfo.damageType.damageType.HasFlag(DamageType.Shock5s))
             {
                 //GameObject attacker = damageInfo.attacker;
                 self.body.AddTimedBuff(Assets.shockMarker, Assets.shockMarkerDuration);//add authority
@@ -186,14 +266,14 @@ namespace RainrotSharedUtils
         private static void ShockBuffEnter(On.EntityStates.ShockState.orig_OnEnter orig, EntityStates.ShockState self)
         {
             orig(self);
-            if (!ShockUtilsModule.UseShockSparks)
+            if (!ShockUtilsModule.UseShockChanges)
                 return;
             self.healthFractionToForceExit = ShockUtilsModule.shockForceExitFraction;
         }
 
         private static void ShockBuffExit(On.EntityStates.ShockState.orig_OnExit orig, EntityStates.ShockState self)
         {
-            if (ShockUtilsModule.UseShockSparks && self != null && self.characterBody != null)
+            if (ShockUtilsModule.UseShockChanges && self != null && self.characterBody != null)
             {
                 if (self.characterBody.HasBuff(Assets.shockMarker))//it breaks here!
                 {

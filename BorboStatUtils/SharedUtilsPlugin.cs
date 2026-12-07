@@ -27,6 +27,7 @@ namespace RainrotSharedUtils
     [BepInDependency(R2API.LanguageAPI.PluginGUID, BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency(R2API.PrefabAPI.PluginGUID, BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency(R2API.ContentManagement.R2APIContentManager.PluginGUID, BepInDependency.DependencyFlags.HardDependency)]
+    [BepInDependency(R2API.ItemAPI.PluginGUID, BepInDependency.DependencyFlags.HardDependency)]
 
     [BepInPlugin(guid, modName, version)]
     [R2APISubmoduleDependency(nameof(LanguageAPI))]
@@ -39,6 +40,11 @@ namespace RainrotSharedUtils
         public const string modName = "RainrotSharedUtils";
         public const string version = "1.7.0";
         #endregion
+
+        /// <summary>
+        /// Apply this tag to an item to tell itemcost interactables to avoid consuming it
+        /// </summary>
+        public static ItemTag PrinterProtection;
 
         public const string noAttackSpeedKeywordName = "Exacting";
         public const string shelterKeywordToken = "2R4R_SHELTER_KEYWORD";
@@ -72,11 +78,14 @@ namespace RainrotSharedUtils
 
         public void Awake()
         {
+            PrinterProtection = ItemAPI.AddItemTag(nameof(PrinterProtection));
+
             Assets.Init();
             ShelterUtilsModule.Init();
             FrostUtilsModule.Init();
             MacroUtils.MacroUtilsModule.Init();
             Hooks.DoHooks();
+
 
             LanguageAPI.Add(executeKeywordToken,
                 $"<style=cKeywordName>Finisher</style>" +
@@ -89,7 +98,7 @@ namespace RainrotSharedUtils
             LanguageAPI.Add(monoTriggerKeywordToken,
                 $"<style=cKeywordName>Mono-Trigger</style>" +
                 $"<style=cSub>Casting this ability consumes ALL available charges. Using more charges increases its power.</style>");
-            LanguageAPI.Add(monoTriggerKeywordToken,
+            LanguageAPI.Add(dualTriggerKeywordToken,
                 $"<style=cKeywordName>Duplex Trigger</style>" +
                 $"<style=cSub>Pressing this ability consumes HALF of its maximum charges. Using more charges increases its power. " +
                 $"Releasing this ability consumes the other half of its maximum charges, but can be interrupted by other abilities.</style>");

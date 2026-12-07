@@ -188,7 +188,7 @@ namespace RainrotSharedUtils
 
         #region shock rework
         public static BuffDef shockMarker;
-        public static int shockMarkerDuration = 4;
+        public static int shockMarkerDuration = 5;
         public static BuffDef shockHealCooldown;
         public static Color32 sparkBoosterColor = new Color32(35, 115, 255, 255);
         public static BuffDef sparkBoosterBuff;
@@ -376,7 +376,7 @@ namespace RainrotSharedUtils
             shockMarker.name = "bdShockDebuff";
             shockMarker.buffColor = new Color(0f, 0f, 0.6f);
             shockMarker.canStack = false;
-            shockMarker.isDebuff = true;
+            shockMarker.isDebuff = false;
             shockMarker.isHidden = true;
             Addressables.LoadAssetAsync<Sprite>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_ShockNearby.texBuffTeslaIcon_tif).Completed += ctx =>
                 shockMarker.iconSprite = ctx.Result;

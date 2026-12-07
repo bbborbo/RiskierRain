@@ -1,0 +1,158 @@
+﻿using R2API;
+using RoR2;
+using System;
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using static RainrotSharedUtils.Status.ShockUtilsModule;
+
+using RoR2.Items;
+using UnityEngine.Networking;
+using RainrotSharedUtils;
+using System.Linq;
+using SwanSongExtended.Changes.ReworksNew;
+
+[assembly: HG.Reflection.SearchableAttribute.OptIn]
+namespace SwanSongExtended.Items
+{
+    public class RandomShockTarget : ItemBase<RandomShockTarget>
+    {
+        public static BuffDef randomShockBuff;
+
+        public static float buffDurationBase = 5f;
+        public static float buffDurationStack = 0f;
+        public static float shockInterval = 10f;
+        public static float aspdBase = 0.2f;
+        public static float aspdStack = 0.2f;
+        public static float mspdBase = 0.2f;
+        public static float mspdStack = 0.2f;
+        public static float buffRange = 35f;
+
+        public override string ItemName => "Static Satellite";
+
+        public override string ItemLangTokenName => "RANDOMSHOCKTARGET";
+
+        public override string ItemPickupDesc => "Periodically cause a Shocking discharge. Breaking shock increases attack speed and movement speed.";
+
+        public override string ItemFullDescription => "";
+
+        public override string ItemLore => "";
+
+        public override ItemTier Tier => ItemTier.Tier1;
+
+        public override ItemTag[] ItemTags => new ItemTag[] { ItemTag.Damage, ItemTag.AIBlacklist, ItemTag.Technology };
+
+        public override GameObject ItemModel => LoadDropPrefab("PickupRandomShockTarget");
+
+        public override Sprite ItemIcon => LoadItemIcon("texIconRandomShockTarget");
+
+        public override void Init()
+        {
+            base.Init();
+            UseShockChanges = true;
+        }
+        public override ItemDisplayRuleDict CreateItemDisplayRules()
+        {
+            return null;
+        }
+
+        public override void Hooks()
+        {
+            OnShockBreak += ShockBuffOnShockBreak;
+        }
+
+        private void ShockBuffOnShockBreak(CharacterBody victim, CharacterBody lastAttacker, float damageTaken)
+        {
+            if (NetworkServer.active == false)
+                return;
+            IEnumerable<TeamComponent> recipients = TeamComponent.GetTeamMembers(lastAttacker.teamComponent.teamIndex);
+            CheckAndGrant(lastAttacker);
+
+            float radiusSqr = buffRange * buffRange;
+            foreach (TeamComponent other in recipients)
+            {
+                if (other != lastAttacker.teamComponent
+                    && (other.transform.position - victim.corePosition).sqrMagnitude <= radiusSqr)
+                {
+                    CheckAndGrant(other.body);
+                }
+            }
+
+            void CheckAndGrant(CharacterBody recipient)
+            {
+                int count = GetCount(recipient);
+                if (count <= 0)
+                    return;
+                float duration = GetStackValue(buffDurationBase, buffDurationStack, count);
+                recipient.AddTimedBuff(randomShockBuff, duration);
+            }
+        }
+    }
+    public class RandomShockBehavior : BaseItemBodyBehavior
+    {
+        [ItemDefAssociation(useOnServer = true, useOnClient = false)]
+        private static ItemDef GetItemDef() => RandomShockTarget.GetItem();
+
+        float countdown = 0;
+        void OnEnable()
+        {
+            countdown = RandomShockTarget.shockInterval;
+        }
+        void OnDisable()
+        {
+
+        }
+
+        void FixedUpdate()
+        {
+            countdown -= Time.fixedDeltaTime;
+            if (countdown > 0)
+                return;
+            countdown = RandomShockTarget.shockInterval;
+
+            SphereSearch sphereSearch = new SphereSearch
+            {
+                mask = LayerIndex.entityPrecise.mask,
+                origin = body.transform.position,
+                queryTriggerInteraction = QueryTriggerInteraction.Collide,
+                radius = RandomShockTarget.buffRange
+            };
+
+            TeamMask teamMask = TeamMask.GetEnemyTeams(body.teamComponent.teamIndex);
+            List<HurtBox> hurtBoxesList = new List<HurtBox>();
+
+            sphereSearch
+                .RefreshCandidates()
+                .FilterCandidatesByHurtBoxTeam(teamMask)
+                .FilterCandidatesByDistinctHurtBoxEntities()
+                .GetHurtBoxes(hurtBoxesList);
+            Util.ShuffleList(hurtBoxesList);
+            hurtBoxesList = hurtBoxesList.OrderBy(x => 
+                    (RandomBarrierTarget.IsHighlighted(x.healthComponent.body) || HappyMask.IsHaunted(x.healthComponent.body))
+                ? 0 : 1).ToList();
+
+            int hurtBoxCount = hurtBoxesList.Count;
+            for (int i = 0; i < hurtBoxCount; i++)
+            {
+                HealthComponent healthComponent = hurtBoxesList[i].healthComponent;
+                CharacterBody enemyBody = healthComponent.body;
+
+                if (!enemyBody || enemyBody.HasBuff(RainrotSharedUtils.Assets.shockMarker) || enemyBody.bodyFlags.HasFlag(CharacterBody.BodyFlags.Buddha) || enemyBody.IsInvincible())
+                {
+                    continue;
+                }
+
+                if (enemyBody.healthComponent.TryGetComponent(out SetStateOnHurt ssoh) && ssoh.canBeStunned)
+                {
+                    ssoh.SetShock(5f);
+                    break;
+                }
+                else
+                {
+                    hurtBoxesList.Remove(hurtBoxesList[i]);
+                    hurtBoxCount--;
+                }
+            }
+        }
+    }
+}

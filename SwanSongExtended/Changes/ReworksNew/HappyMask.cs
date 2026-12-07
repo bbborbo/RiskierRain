@@ -19,6 +19,7 @@ using static RainrotSharedUtils.Styling;
 
 using RoR2.Items;
 using UnityEngine.AddressableAssets;
+using RainrotSharedUtils;
 
 [assembly: HG.Reflection.SearchableAttribute.OptIn]
 
@@ -26,6 +27,14 @@ namespace SwanSongExtended.Changes.ReworksNew
 {
     public class HappyMask : ReworkBase<HappyMask>
     {
+        public static bool IsHaunted(CharacterBody body)
+        {
+            if (HappyMask.instance == null)
+                return false;
+            if (hauntDebuff == null)
+                return false;
+            return body.HasBuff(hauntDebuff);
+        }
         public static BuffDef hauntDebuff;
         public static GameObject hauntEffectPrefab;
         public static float hauntExecutionThreshold = 0.25f;
@@ -144,7 +153,7 @@ namespace SwanSongExtended.Changes.ReworksNew
                         HealthComponent healthComponent = hurtBoxesList[i].healthComponent;
                         CharacterBody enemyBody = healthComponent.body;
 
-                        if (enemyBody.isBoss || !enemyBody)
+                        if (enemyBody.isBoss || !enemyBody || enemyBody.bodyFlags.HasFlag(CharacterBody.BodyFlags.Buddha) || enemyBody.IsInvincible())
                         {
                             hurtBoxesList.Remove(hurtBoxesList[i]);
                             hurtBoxCount--;

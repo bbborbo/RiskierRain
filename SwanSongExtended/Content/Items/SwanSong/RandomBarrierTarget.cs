@@ -15,6 +15,7 @@ using static RainrotSharedUtils.Styling;
 using RoR2.Items;
 using System.Linq;
 using static RainrotSharedUtils.Extensions;
+using SwanSongExtended.Changes.ReworksNew;
 
 [assembly: HG.Reflection.SearchableAttribute.OptIn]
 
@@ -22,6 +23,14 @@ namespace SwanSongExtended.Items
 {
     class RandomBarrierTarget : ItemBase<RandomBarrierTarget>
     {
+        public static bool IsHighlighted(CharacterBody body)
+        {
+            if (RandomBarrierTarget.instance == null)
+                return false;
+            if (harpoonDebuff == null)
+                return false;
+            return body.HasBuff(harpoonDebuff);
+        }
         public static BuffDef harpoonDebuff;
         public static GameObject harpoonBodyEffectPrefab;
         public static GameObject harpoonTetherOriginBodyAttachmentPrefab;
@@ -336,6 +345,11 @@ Your crystal, or should I say plastic, ball cost me more than my ENTIRE life sav
                         .FilterCandidatesByHurtBoxTeam(teamMask)
                         .FilterCandidatesByDistinctHurtBoxEntities()
                         .GetHurtBoxes(hurtBoxesList);
+
+                    if(hurtBoxesList.Any(x => HappyMask.IsHaunted(x.healthComponent.body) && !x.healthComponent.body.HasBuff(buffDef)))
+                    {
+                        hurtBoxesList = hurtBoxesList.Where(x => HappyMask.IsHaunted(x.healthComponent.body)).ToList();
+                    }
 
                     int hurtBoxCount = hurtBoxesList.Count;
                     while (hurtBoxCount > 0)

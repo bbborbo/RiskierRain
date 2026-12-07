@@ -37,8 +37,8 @@ namespace SurvivorTweaks.SurvivorTweaks
         public static float cycloneDamage = 4.0f;//6.0f
         [AutoConfig("Secondary (Laser Cyclone) : Damage Coefficient Per Combo", "Expressed as a percentage (eg 2.0 is 200%). Vanilla is 6.0", 2.0f)]
         public static float cycloneDamagePerCombo = 2.0f;//6.0f
-        [AutoConfig("Secondary (Laser Cyclone) : Damage Coefficient", "Expressed as a percentage (eg 4.0 is 4.0%). Vanilla is 6.0", 4.0f)]
-        public static float cycloneBaseCooldown = 3.0f; //3.0f
+        [AutoConfig("Secondary (Laser Cyclone) : Base Cooldown", "Expressed in seconds. Vanilla is 3", 4.0f)]
+        public static float cycloneBaseCooldown = 4.0f; //3.0f
 
         [AutoConfig("Special : Armor Boost While Aiming", 
             "If true, Huntress gains a small armor boost (value unbeknownst to me) while aiming either of her Special abilities. Vanilla is false", true)]
@@ -105,17 +105,46 @@ namespace SurvivorTweaks.SurvivorTweaks
 
             On.EntityStates.Huntress.HuntressWeapon.ThrowCycloneKickable.OnEnter += ThrowCycloneKickable_OnEnter;
             IL.EntityStates.Huntress.HuntressWeapon.CatchCyclone.FixedUpdate += CatchCyclone_FixedUpdate;
-            SharedUtilsPlugin.LoadAsync<SkillDef>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_Huntress.Skills_Huntress_LaserCyclone_asset, (laserCyclone) =>
+            On.EntityStates.Huntress.HuntressWeapon.CatchCyclone.OnEnter += CatchCycloneDuration;
+            On.RoR2.Skills.HuntressCycloneSkillDef.OnCurrentProjectileInstanceDiscovered += HuntressCycloneSkillDef_OnCurrentProjectileInstanceDiscovered;
+            On.RoR2.Skills.HuntressCycloneSkillDef.OnCurrentProjectileInstanceLost += HuntressCycloneSkillDef_OnCurrentProjectileInstanceLost; ;
+            SharedUtilsPlugin.LoadAsync<SkillDef>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_Huntress.ThrowCyclone_Kick_asset, (laserCyclone) =>
             {
                 laserCyclone.keywordTokens = new string[] { SharedUtilsPlugin.monoTriggerKeywordToken };
                 laserCyclone.baseMaxStock = 1;
                 laserCyclone.bonusStockMultiplier = 1;
                 laserCyclone.baseRechargeInterval = cycloneBaseCooldown;
+                laserCyclone.beginSkillCooldownOnSkillEnd = true;
+                laserCyclone.resetCooldownTimerOnUse = true;
+                laserCyclone.isCooldownBlockedUntilManuallyReset = true;
             });
             LanguageAPI.Add("HUNTRESS_SECONDARY_ALT_DESCRIPTION", 
-                $"{UtilityColor("Mono-Trigger")}. Throw a spinning glaive for <style=cIsDamage>{cycloneDamagePerCombo.AsPercent()} damage per second</style>. " +
+                $"{UtilityColor("Mono-Trigger")}. Throw a spinning glaive for <style=cIsDamage>{cycloneDamage.AsPercent()} damage per second</style>. " +
                 $"When catching the glaive, repeat the input to charge the cyclone. " +
                 $"Damage increases by <style=cIsDamage>+{cycloneDamagePerCombo.AsPercent()}</style> per charge.");
+        }
+
+        private void HuntressCycloneSkillDef_OnCurrentProjectileInstanceLost(On.RoR2.Skills.HuntressCycloneSkillDef.orig_OnCurrentProjectileInstanceLost orig, HuntressCycloneSkillDef self, HuntressCycloneSkillDef.InstanceData instanceData, GameObject projectileInstance)
+        {
+            instanceData.skillSlot.SetBlockedCooldownSkillState(false);
+            orig(self, instanceData, projectileInstance);
+        }
+
+        private void HuntressCycloneSkillDef_OnCurrentProjectileInstanceDiscovered(On.RoR2.Skills.HuntressCycloneSkillDef.orig_OnCurrentProjectileInstanceDiscovered orig, HuntressCycloneSkillDef self, HuntressCycloneSkillDef.InstanceData instanceData, GameObject projectileInstance)
+        {
+            instanceData.skillSlot.SetBlockedCooldownSkillState(true);
+            orig(self, instanceData, projectileInstance);
+        }
+
+        private static float GetCycloneCatchDurationModifier(CatchCyclone self)
+        {
+            return self.attackSpeedStat / (1 + ((float)self.comboCounter * 0.30f));
+        }
+
+        private void CatchCycloneDuration(On.EntityStates.Huntress.HuntressWeapon.CatchCyclone.orig_OnEnter orig, CatchCyclone self)
+        {
+            orig(self);
+            self.duration *= GetCycloneCatchDurationModifier(self);
         }
 
         private void CatchCyclone_FixedUpdate(ILContext il)
@@ -133,6 +162,22 @@ namespace SurvivorTweaks.SurvivorTweaks
                 matches++;
             }
             Debug.LogError("Lasyer Cyclone stock matches: [" + matches + "/2]");
+
+            c.Index = 0;
+
+            bool b2 = c.TryGotoNext(MoveType.After,
+                x => x.MatchLdsfld<CatchCyclone>(nameof(CatchCyclone.earlyInputDetectionDuration))
+                );
+            if(b2 == false)
+            {
+                SharedUtilsPlugin.DebugBreakpoint(nameof(CatchCyclone_FixedUpdate));
+                return;
+            }
+            c.Emit(OpCodes.Ldarg_0);
+            c.EmitDelegate<Func<float, CatchCyclone, float>>((window, self) =>
+            {
+                return window * GetCycloneCatchDurationModifier(self);
+            });
         }
 
         private void ThrowCycloneKickable_OnEnter(On.EntityStates.Huntress.HuntressWeapon.ThrowCycloneKickable.orig_OnEnter orig, ThrowCycloneKickable self)
@@ -226,7 +271,7 @@ namespace SurvivorTweaks.SurvivorTweaks
                 $"Target an area to rain arrows, <style=cIsUtility>slowing</style> all enemies and " +
                 $"dealing <style=cIsDamage>{Tools.ConvertDecimal(arrowRainDamageCoeffPerSecond)} damage per second</style>.");
 
-            SharedUtilsPlugin.LoadAsync<SkillDef>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_Huntress.HuntressBodyArrowRain_asset, (ballista) =>
+            SharedUtilsPlugin.LoadAsync<SkillDef>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_Huntress.AimArrowSnipe_asset, (ballista) =>
             {
                 ballista.baseRechargeInterval = ballistaCooldown;
                 if (ballistaSlayer)

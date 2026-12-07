@@ -461,7 +461,7 @@ namespace SurvivorTweaks.SurvivorTweaks
 
 
             SkillDef burp = family.variants[1].skillDef;
-            burp.baseRechargeInterval = epidemicCooldown;
+            burp.baseRechargeInterval = breathCooldown;
             burp.keywordTokens = new string[] { CommonAssets.AcridInoculateKeywordToken };
             LanguageAPI.Add("CROCO_SPECIAL_ALT_NAME",
                 $"Inoculating Breath");

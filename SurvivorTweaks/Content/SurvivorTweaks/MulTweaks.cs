@@ -86,12 +86,12 @@ namespace SurvivorTweaks.SurvivorTweaks
                     if (hitBoxGroups[i].groupName == "BuzzsawL")
                     {
                         //12,21,21
-                        hitBoxGroups[i].hitBoxes[0].transform.localScale = new Vector3(27, 35, 35);
+                        hitBoxGroups[i].hitBoxes[0].transform.localScale = new Vector3(35, 35, 27);
                     }
                     if (hitBoxGroups[i].groupName == "BuzzsawR")
                     {
                         //12,21,21
-                        hitBoxGroups[i].hitBoxes[0].transform.localScale = new Vector3(27, 35, 35);
+                        hitBoxGroups[i].hitBoxes[0].transform.localScale = new Vector3(35, 35, 27);
                     }
                 }
                 GetComponentsCache<HitBoxGroup>.ReturnBuffer(hitBoxGroups);

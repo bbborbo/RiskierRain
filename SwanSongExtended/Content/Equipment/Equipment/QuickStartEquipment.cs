@@ -62,7 +62,7 @@ namespace SwanSongExtended.Equipment
             CharacterMasterNotificationQueue.CustomOverrideInfo overrideInfo = new CharacterMasterNotificationQueue.CustomOverrideInfo
             {
                 titleText = "A wish is granted...",
-                descriptionText = "May it serve you well."
+                descriptionText = "Go forth and die, my swan..."
             };
             CharacterMasterNotificationQueue.SendCustomNotification(slot.characterBody.master, EquipDef.equipmentIndex, overrideInfo);
             EquipmentIndex value = EquipmentIndex.None;

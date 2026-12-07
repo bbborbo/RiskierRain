@@ -24,7 +24,7 @@ namespace SwanSongExtended.Items
         //int armorIncreaseBase = 20;
         //int armorIncreaseStack = 30;
 
-        public override string ItemName => "Plated Pereopod";
+        public override string ItemName => "Nona\u2019s Crableg";
 
         public override string ItemLangTokenName => "BINARYSHIELD";
 

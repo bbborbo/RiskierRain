@@ -215,6 +215,25 @@ namespace SwanSongExtended.Items
             LanguageAPI.Add(itemDef.loreToken, lore);
         }
 
+        public static bool DoItemTransformation(CharacterMaster sender, ItemDef before, ItemDef after, int count, CharacterMasterNotificationQueue.TransformationType transformationType)
+        {
+            return DoItemTransformation(sender.inventory, before, after, count, transformationType);
+        }
+        public static bool DoItemTransformation(CharacterBody sender, ItemDef before, ItemDef after, int count, CharacterMasterNotificationQueue.TransformationType transformationType)
+        {
+            return DoItemTransformation(sender.inventory, before, after, count, transformationType);
+        }
+        public static bool DoItemTransformation(Inventory sender, ItemDef before, ItemDef after, int count, CharacterMasterNotificationQueue.TransformationType transformationType)
+        {
+            Inventory.ItemTransformation.TryTransformResult tryTransformResult;
+            return new Inventory.ItemTransformation
+            {
+                originalItemIndex = before.itemIndex,
+                newItemIndex = after.itemIndex,
+                maxToTransform = count,
+                transformationType = (ItemTransformationTypeIndex)transformationType
+            }.TryTransform(sender, out tryTransformResult);
+        }
         public int GetCount(CharacterBody body, bool permanentOnly = false)
         {
             if (body == null) 
@@ -248,6 +267,12 @@ namespace SwanSongExtended.Items
         }
 
         public static float GetStackValue(float baseValue, float stackValue, int itemCount)
+        {
+            if (itemCount <= 0)
+                return 0;
+            return baseValue + stackValue * (itemCount - 1);
+        }
+        public static int GetStackValue(int baseValue, int stackValue, int itemCount)
         {
             if (itemCount <= 0)
                 return 0;

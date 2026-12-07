@@ -12,6 +12,7 @@ using SwanSongExtended.Modules;
 using static RainrotSharedUtils.Styling;
 using System.Linq;
 using static MoreStats.StatHooks;
+using static SwanSongExtended.Modules.Hooks; //some of the payment controller logic is handled here
 using RainrotSharedUtils;
 
 namespace SwanSongExtended.Changes
@@ -99,57 +100,66 @@ namespace SwanSongExtended.Changes
             On.RoR2.CharacterMaster.TryRegenerateScrap += SuperScrapRegenerate;
             GetMoreStatCoefficients += ChimeraScrapCount;
         }
+        public static bool IsPrinter(CostTypeDef self, CostTypeDef.PayCostContext context)
+        {
+            if (self.costTypeIndex != CostTypeIndex.WhiteItem 
+                && self.costTypeIndex != CostTypeIndex.GreenItem 
+                && self.costTypeIndex != CostTypeIndex.RedItem 
+                && self.costTypeIndex != CostTypeIndex.BossItem)
+                return false;
+            ShopTerminalBehavior terminal = null;
+            if (context.purchasedObject.TryGetComponent(out terminal) == false)
+                return false;
+            return true;
+        }
         private void SuperScrapPayCost(On.RoR2.CostTypeDef.orig_PayCost_PayCostContext_PayCostResults orig, CostTypeDef self, CostTypeDef.PayCostContext context, CostTypeDef.PayCostResults payCostResults)
         {
             Inventory activatorInventory = context.activatorInventory;
             if(activatorInventory != null)
             {
-                if(self.costTypeIndex == CostTypeIndex.WhiteItem || self.costTypeIndex == CostTypeIndex.GreenItem || self.costTypeIndex == CostTypeIndex.RedItem || self.costTypeIndex == CostTypeIndex.BossItem)
+                int regenScrapCount = activatorInventory.GetItemCountEffective(regenScrap.itemIndex);
+                if (regenScrapCount > 0 && IsPrinter(self, context))
                 {
-                    int regenScrapCount = activatorInventory.GetItemCountEffective(regenScrap.itemIndex);
-                    if (regenScrapCount > 0)
+                    int cost = context.cost;
+                    Inventory.ItemTransformation.TryTransformResult tryTransformResult;
+                    new Inventory.ItemTransformation
                     {
-                        int cost = context.cost;
-                        Inventory.ItemTransformation.TryTransformResult tryTransformResult;
-                        new Inventory.ItemTransformation
-                        {
-                            originalItemIndex = regenScrap.itemIndex,
-                            newItemIndex = regenScrapConsumed.itemIndex,
-                            maxToTransform = 1,
-                            transformationType = (ItemTransformationTypeIndex)CharacterMasterNotificationQueue.TransformationType.Suppressed
-                        }.TryTransform(activatorInventory, out tryTransformResult);
+                        originalItemIndex = regenScrap.itemIndex,
+                        newItemIndex = regenScrapConsumed.itemIndex,
+                        maxToTransform = 1,
+                        transformationType = (ItemTransformationTypeIndex)CharacterMasterNotificationQueue.TransformationType.Suppressed
+                    }.TryTransform(activatorInventory, out tryTransformResult);
 
-                        int printerCredit = GetSuperScrapPrinterCredit(self.itemTier);
+                    int printerCredit = GetSuperScrapPrinterCredit(self.itemTier);
 
-                        if (cost > printerCredit)
-                        {
-                            activatorInventory.RemoveItemPermanent(regenScrap.itemIndex, regenScrapCount - 1);
-                            int remainder = cost - printerCredit;
-                            cost = remainder;
-                            orig(self, context, payCostResults);
-                            activatorInventory.GiveItemPermanent(regenScrap.itemIndex, regenScrapCount - 1);
-                        }
-                        else if (printerCredit > cost)
-                        {
-                            SuperScrapPaymentController sspc; 
-                            if(context.purchasedObject.TryGetComponent(out sspc) == false)
-                                sspc = context.purchasedObject.AddComponent<SuperScrapPaymentController>();
-
-                            sspc.triggerOnKills = true;
-                            sspc.paymentCreditsRemaining = printerCredit - cost;
-                        }
-
-
-                        Inventory.ItemAndStackValues stack = new Inventory.ItemAndStackValues();
-                        stack.itemIndex = regenScrap.itemIndex;
-                        stack.stackValues = new Inventory.ItemStackValues();
-                        stack.stackValues.permanentStacks = printerCredit;
-                        stack.stackValues.totalStacks = printerCredit;
-
-                        payCostResults._itemStacksTaken.Add(stack);
-
-                        return;
+                    if (cost > printerCredit)
+                    {
+                        activatorInventory.RemoveItemPermanent(regenScrap.itemIndex, regenScrapCount - 1);
+                        int remainder = cost - printerCredit;
+                        cost = remainder;
+                        orig(self, context, payCostResults);
+                        activatorInventory.GiveItemPermanent(regenScrap.itemIndex, regenScrapCount - 1);
                     }
+                    else if (printerCredit > cost)
+                    {
+                        SuperScrapPaymentController sspc = null; 
+                        if(context.purchasedObject.TryGetComponent(out sspc) == false)
+                            sspc = context.purchasedObject.AddComponent<SuperScrapPaymentController>();
+
+                        sspc.triggerOnKills = true;
+                        sspc.paymentCreditsPermanent = printerCredit - cost;
+                    }
+
+
+                    Inventory.ItemAndStackValues stack = new Inventory.ItemAndStackValues();
+                    stack.itemIndex = regenScrap.itemIndex;
+                    stack.stackValues = new Inventory.ItemStackValues();
+                    stack.stackValues.permanentStacks = printerCredit;
+                    stack.stackValues.totalStacks = printerCredit;
+
+                    payCostResults._itemStacksTaken.Add(stack);
+
+                    return;
                 }
             }
             // this runs if only one of the other ifs are false

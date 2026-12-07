@@ -1464,7 +1464,11 @@ namespace SwanSongExtended.Modules
         }
         internal static BuffDef CreateAndAddBuff(string buffName, Sprite buffIcon, Color buffColor, bool canStack, bool isDebuff, BuffDef.StackingDisplayMethod stackingDisplayMethod = BuffDef.StackingDisplayMethod.Default, bool isHidden = false)
         {
-            BuffDef buffDef = ScriptableObject.CreateInstance<BuffDef>();
+            return CreateAndAddBuffGeneric<BuffDef>(buffName, buffIcon, buffColor, canStack, isDebuff, stackingDisplayMethod, isHidden);
+        }
+        internal static T CreateAndAddBuffGeneric<T>(string buffName, Sprite buffIcon, Color buffColor, bool canStack, bool isDebuff, BuffDef.StackingDisplayMethod stackingDisplayMethod = BuffDef.StackingDisplayMethod.Default, bool isHidden = false) where T : BuffDef
+        {
+            T buffDef = ScriptableObject.CreateInstance<T>();
             buffDef.name = buffName;
             buffDef.buffColor = buffColor;
             buffDef.canStack = canStack;

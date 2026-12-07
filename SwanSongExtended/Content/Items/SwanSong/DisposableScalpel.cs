@@ -158,7 +158,7 @@ You already knew all that, though. Can’t help but wonder what you keep orderin
             if (GetCount(attacker) > 0)
             {
                 shouldFire = false;
-                ConsumeScalpel(attacker);
+                DoItemTransformation(attacker, instance.ItemsDef, brokenItemDef, 1, CharacterMasterNotificationQueue.TransformationType.ConsumedItem);
             }
         }
 
@@ -175,21 +175,10 @@ You already knew all that, though. Can’t help but wonder what you keep orderin
 			{
 				if (Util.CheckRoll(bonusDropChance))
 				{
-					return ConsumeScalpel(attackerBody);
+                    return DoItemTransformation(attackerBody, instance.ItemsDef, brokenItemDef, 1, CharacterMasterNotificationQueue.TransformationType.ConsumedItem);
                 }
 			}
 			return false;
 		}
-        public static bool ConsumeScalpel(CharacterBody attackerBody)
-        {
-            Inventory.ItemTransformation.TryTransformResult tryTransformResult;
-            return new Inventory.ItemTransformation
-            {
-                originalItemIndex = instance.ItemsDef.itemIndex,
-                newItemIndex = brokenItemDef.itemIndex,
-                maxToTransform = 1,
-                transformationType = (ItemTransformationTypeIndex)CharacterMasterNotificationQueue.TransformationType.ConsumedItem
-            }.TryTransform(attackerBody.inventory, out tryTransformResult);
-        }
     }
 }

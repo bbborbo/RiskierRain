@@ -30,13 +30,10 @@ namespace SwanSongExtended.Items
 
         static float bonusDamagePerChunk = 0.04f;
         float bonusGold = 0.1f;
-        public static BuffDef bronzeDamageBuff;
+        public static BuffDefStockThresholdIcon damageBuff;
         public static int maxBronze = 3;
-        public static BuffDef silverDamageBuff;
         public static int maxSilver = 6;
-        public static BuffDef goldDamageBuff;
         public static int maxGold = 9;
-        public static BuffDef platinumDamageBuff;
         public static int maxPlatinum = 10;
 
         string damageBoostPerChestPerStack = Tools.ConvertDecimal(bonusDamagePerChunk);
@@ -101,6 +98,13 @@ What happened to all of our gold?";
             return null;
         }
 
+        public static int CurrentBaseChestCost(int baseCost = 25)
+        {
+            if (Run.instance == null)
+                return 0;
+            return Run.instance.GetDifficultyScaledCost(baseCost, Stage.instance.entryDifficultyCoefficient);
+        }
+
         public override void Init()
         {
             CreateBuff();
@@ -115,15 +119,38 @@ What happened to all of our gold?";
         }
         void CreateBuff()
         {
-            bronzeDamageBuff = GenerateCoinDamageBuff   ("Bronze", new Color(0.7f, 0.5f, 0.2f));
-            silverDamageBuff = GenerateCoinDamageBuff   ("Silver", new Color(0.6f, 0.6f, 0.6f));
-            goldDamageBuff = GenerateCoinDamageBuff     ("Gold", new Color(1.0f, 0.8f, 0.15f));
-            platinumDamageBuff = GenerateCoinDamageBuff ("Platinum", new Color(0.9f, 0.9f, 1.0f));
-
-            BuffDef GenerateCoinDamageBuff(string coinType, Color color, Sprite sprite = null)
+            damageBuff = GenerateCoinDamageBuff("", new Color(0.7f, 0.5f, 0.2f));
+            List<BuffDefStockThresholdIcon.StackIconOverride> overrides = new List<BuffDefStockThresholdIcon.StackIconOverride>();
+            //silver
+            overrides.Add(new BuffDefStockThresholdIcon.StackIconOverride()
             {
-                return Content.CreateAndAddBuff(
-                    "bdCoinDamageBoost" + coinType,
+                colorOverride = new Color(0.6f, 0.6f, 0.6f),
+                iconOverride = damageBuff.iconSprite,
+                stackThreshold = 4
+            });
+            //gold
+            overrides.Add(new BuffDefStockThresholdIcon.StackIconOverride()
+            {
+                colorOverride = new Color(1.0f, 0.8f, 0.15f),
+                iconOverride = damageBuff.iconSprite,
+                stackThreshold = 7
+            });
+            //platninum
+            overrides.Add(new BuffDefStockThresholdIcon.StackIconOverride()
+            {
+                colorOverride = new Color(0.9f, 0.9f, 1.0f),
+                iconOverride = damageBuff.iconSprite,
+                stackThreshold = 10
+            });
+            //bronzeDamageBuff = GenerateCoinDamageBuff   ("Bronze", new Color(0.7f, 0.5f, 0.2f));
+            //silverDamageBuff = GenerateCoinDamageBuff   ("Silver", new Color(0.6f, 0.6f, 0.6f));
+            //goldDamageBuff = GenerateCoinDamageBuff     ("Gold", new Color(1.0f, 0.8f, 0.15f));
+            //platinumDamageBuff = GenerateCoinDamageBuff ("Platinum", new Color(0.9f, 0.9f, 1.0f));
+
+            BuffDefStockThresholdIcon GenerateCoinDamageBuff(string coinType, Color color, Sprite sprite = null)
+            {
+                return Content.CreateAndAddBuffGeneric<BuffDefStockThresholdIcon>(
+                    "bdCoinGunDamageBoost",
                     (sprite == null) ? defaultSprite : sprite,
                     color,
                     true, false
@@ -140,7 +167,7 @@ What happened to all of our gold?";
         {
             if (GetCount(body) > 0 && body.master)
             {
-                uint freeMoney = (uint)Run.instance.GetDifficultyScaledCost(CoinGun.baseGoldChunk, Stage.instance.entryDifficultyCoefficient);
+                uint freeMoney = (uint)CurrentBaseChestCost(CoinGun.baseGoldChunk);
                 body.master.GiveMoney(freeMoney);
             }
         }
@@ -169,7 +196,7 @@ What happened to all of our gold?";
         private static ItemDef GetItemDef() => CoinGun.GetItem();
         public CharacterMaster master;
         public uint currentMoney = 0;
-        int fixedBaseChestCost => Run.instance.GetDifficultyScaledCost(CoinGun.baseGoldChunk, Stage.instance.entryDifficultyCoefficient);
+        int fixedBaseChestCost => CoinGun.CurrentBaseChestCost(CoinGun.baseGoldChunk);
         public int damageBoostCount = 0;
 
         public void OnDamageDealtServer(DamageReport damageReport)
@@ -228,7 +255,6 @@ What happened to all of our gold?";
             if (damageBoostCount == newBuffCount)
                 return;
             damageBoostCount = newBuffCount;
-            Debug.Log(damageBoostCount);
 
             //reset buff counts
             /*foreach(BuffDef coinBuff in CoinGun.coinDamageBuffs)
@@ -241,32 +267,33 @@ What happened to all of our gold?";
             ResetAllBuffs();
 
             //find which buff to use
-            BuffIndex coinDamageBuff = BuffIndex.None;
-            if (damageBoostCount <= CoinGun.maxBronze)
-            {
-                coinDamageBuff = CoinGun.bronzeDamageBuff.buffIndex;
-            }
-            else if (damageBoostCount > CoinGun.maxBronze && damageBoostCount <= CoinGun.maxSilver)
-            {
-                coinDamageBuff = CoinGun.silverDamageBuff.buffIndex;
-            }
-            else if (damageBoostCount > CoinGun.maxSilver && damageBoostCount <= CoinGun.maxGold)
-            {
-                coinDamageBuff = CoinGun.goldDamageBuff.buffIndex;
-            }
-            else if (damageBoostCount > CoinGun.maxGold)//&& damageBoostCount <= CoinGun.maxGoldChunks)
-            {
-                coinDamageBuff = CoinGun.platinumDamageBuff.buffIndex;
-            }
+            BuffIndex coinDamageBuff = CoinGun.damageBuff.buffIndex;
+            //if (damageBoostCount <= CoinGun.maxBronze)
+            //{
+            //    coinDamageBuff = CoinGun.damageBuff.buffIndex;
+            //}
+            //else if (damageBoostCount > CoinGun.maxBronze && damageBoostCount <= CoinGun.maxSilver)
+            //{
+            //    coinDamageBuff = CoinGun.silverDamageBuff.buffIndex;
+            //}
+            //else if (damageBoostCount > CoinGun.maxSilver && damageBoostCount <= CoinGun.maxGold)
+            //{
+            //    coinDamageBuff = CoinGun.goldDamageBuff.buffIndex;
+            //}
+            //else if (damageBoostCount > CoinGun.maxGold)//&& damageBoostCount <= CoinGun.maxGoldChunks)
+            //{
+            //    coinDamageBuff = CoinGun.platinumDamageBuff.buffIndex;
+            //}
             body.SetBuffCount(coinDamageBuff, damageBoostCount);
         }
 
         private void ResetAllBuffs()
         {
-            body.SetBuffCount(CoinGun.bronzeDamageBuff.buffIndex, 0);
-            body.SetBuffCount(CoinGun.silverDamageBuff.buffIndex, 0);
-            body.SetBuffCount(CoinGun.goldDamageBuff.buffIndex, 0);
-            body.SetBuffCount(CoinGun.platinumDamageBuff.buffIndex, 0);
+            body.SetBuffCount(CoinGun.damageBuff.buffIndex, 0);
+            //body.SetBuffCount(CoinGun.bronzeDamageBuff.buffIndex, 0);
+            //body.SetBuffCount(CoinGun.silverDamageBuff.buffIndex, 0);
+            //body.SetBuffCount(CoinGun.goldDamageBuff.buffIndex, 0);
+            //body.SetBuffCount(CoinGun.platinumDamageBuff.buffIndex, 0);
         }
 
         private void Start()

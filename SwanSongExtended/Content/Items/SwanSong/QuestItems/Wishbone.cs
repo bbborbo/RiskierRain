@@ -41,9 +41,10 @@ namespace SwanSongExtended.Items
         public override ItemTier Tier => ItemTier.Boss;
 
         public override ItemTag[] ItemTags => new ItemTag[] 
-            { ItemTag.WorldUnique, ItemTag.CannotCopy, ItemTag.InteractableRelated, 
-                ItemTag.HoldoutZoneRelated, ItemTag.ObjectiveRelated, 
-                ItemTag.CannotSteal, ItemTag.DevotionBlacklist, ItemTag.RebirthBlacklist };
+            { ItemTag.WorldUnique, ItemTag.PowerShape,
+                ItemTag.InteractableRelated, ItemTag.HoldoutZoneRelated, ItemTag.ObjectiveRelated,
+                ItemTag.CannotCopy, ItemTag.CannotSteal, ItemTag.CannotDisable, ItemTag.CannotTransform,
+                ItemTag.CommandArtifactBlacklist, ItemTag.AlchemyBlacklist, ItemTag.DevotionBlacklist, ItemTag.RebirthBlacklist };
 
         public override GameObject ItemModel => LoadDropPrefab("mdlWishbone");
 
@@ -263,7 +264,7 @@ namespace SwanSongExtended.Items
                             EffectData effectData = new EffectData
                             {
                                 origin = body.corePosition,
-                                genericFloat = 1f, //duration
+                                genericFloat = 2f, //duration
                                 genericUInt = Util.IntToUintPlusOne((int)this.ItemsDef.itemIndex)
                             };
                             effectData.SetNetworkedObjectReference(obj.gameObject);

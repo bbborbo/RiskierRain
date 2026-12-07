@@ -833,7 +833,7 @@ namespace RiskierRain.Changes
 
         private static void AddBootsDamageBuff(HealthComponent victimHealthComponent, CharacterBody attackerBody, DamageInfo damageInfo, bool sureProc)
         {
-            if (attackerBody.inventory == null)
+            if (attackerBody == null || attackerBody.inventory == null)
                 return;
             int count = attackerBody.inventory.GetItemCountEffective(DLC3Content.Items.CritAtLowerElevation);
             if (count <= 0)

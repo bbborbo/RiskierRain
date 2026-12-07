@@ -14,7 +14,7 @@ using static RiskierRain.RiskierRainPlugin;
 using static R2API.RecalculateStatsAPI;
 using UnityEngine.Networking;
 using MoreStats;
-using RoR2BepInExPack.GameAssetPaths.Version_1_39_0;
+using RoR2BepInExPack.GameAssetPathsBetter;
 using RoR2.Projectile;
 using EntityStates.BeetleQueenMonster;
 using EntityStates.NullifierMonster;
@@ -343,7 +343,7 @@ namespace RiskierRain.Changes
         }
         #endregion
         #region solus scorcher
-        public static int solusScorcherCreditCost = 18; //18
+        public static int solusScorcherCreditCost = 24; //18
         public static float solusScorcherBaseHealth = 111; //175
         public static float solusScorcherBaseMovespeed = 9; //15
         static void ChangeSolusScorcher()
@@ -364,8 +364,8 @@ namespace RiskierRain.Changes
         #endregion
 
         #region solus prospector
-        public static int solusProspectorCreditCost = 11; //11
-        public static float solusProspectorBaseHealth = 110; //160
+        public static int solusProspectorCreditCost = 24; //32
+        public static float solusProspectorBaseHealth = 160; //160
         public static float solusProspectorBaseMovespeed = 11.5f; //11.5
         static void ChangeSolusProspector()
         {

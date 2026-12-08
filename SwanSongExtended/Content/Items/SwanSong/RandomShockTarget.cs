@@ -11,6 +11,9 @@ using UnityEngine.Networking;
 using RainrotSharedUtils;
 using System.Linq;
 using SwanSongExtended.Changes.ReworksNew;
+using static R2API.RecalculateStatsAPI;
+using SwanSongExtended.Modules;
+using UnityEngine.AddressableAssets;
 
 [assembly: HG.Reflection.SearchableAttribute.OptIn]
 namespace SwanSongExtended.Items
@@ -50,6 +53,7 @@ namespace SwanSongExtended.Items
         {
             base.Init();
             UseShockChanges = true;
+            randomShockBuff = Content.CreateAndAddBuff("bdRandomShockBreak", Addressables.LoadAssetAsync<Sprite>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_ShockNearby.texBuffTeslaIcon_tif).WaitForCompletion(), Color.cyan, false, false);
         }
         public override ItemDisplayRuleDict CreateItemDisplayRules()
         {
@@ -59,12 +63,25 @@ namespace SwanSongExtended.Items
         public override void Hooks()
         {
             OnShockBreak += ShockBuffOnShockBreak;
+            GetStatCoefficients += ShockStats;
+        }
+
+        private void ShockStats(CharacterBody sender, StatHookEventArgs args)
+        {
+            if (sender.HasBuff(randomShockBuff) == false)
+                return;
+            int count = GetCount(sender);
+            if (count <= 0)
+                return;
+            args.attackSpeedMultAdd += GetStackValue(aspdBase, aspdStack, count);
+            args.moveSpeedMultAdd += GetStackValue(mspdBase, mspdStack, count);
         }
 
         private void ShockBuffOnShockBreak(CharacterBody victim, CharacterBody lastAttacker, float damageTaken)
         {
             if (NetworkServer.active == false)
                 return;
+            Debug.Log("Shock break");
             IEnumerable<TeamComponent> recipients = TeamComponent.GetTeamMembers(lastAttacker.teamComponent.teamIndex);
             CheckAndGrant(lastAttacker);
 

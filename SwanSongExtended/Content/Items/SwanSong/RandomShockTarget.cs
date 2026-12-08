@@ -14,6 +14,8 @@ using SwanSongExtended.Changes.ReworksNew;
 using static R2API.RecalculateStatsAPI;
 using SwanSongExtended.Modules;
 using UnityEngine.AddressableAssets;
+using static RainrotSharedUtils.Styling;
+using RainrotSharedUtils.Status;
 
 [assembly: HG.Reflection.SearchableAttribute.OptIn]
 namespace SwanSongExtended.Items
@@ -25,6 +27,7 @@ namespace SwanSongExtended.Items
         public static float buffDurationBase = 5f;
         public static float buffDurationStack = 0f;
         public static float shockInterval = 10f;
+        public static float shockDuration = 5f;
         public static float aspdBase = 0.2f;
         public static float aspdStack = 0.2f;
         public static float mspdBase = 0.2f;
@@ -37,7 +40,12 @@ namespace SwanSongExtended.Items
 
         public override string ItemPickupDesc => "Periodically cause a Shocking discharge. Breaking shock increases attack speed and movement speed.";
 
-        public override string ItemFullDescription => "";
+        public override string ItemFullDescription => $"Once every {UtilityColor($"{shockInterval}s")}, cause an electric {DamageColor("discharge")} " +
+            $"that {DamageColor("Shocks")} a nearby enemy for {DamageColor($"{shockDuration}s")}. " +
+            $"Dealing more than {HealthColor(ShockUtilsModule.shockForceExitFraction.AsPercent())} of its maximum health in damage breaks the stun, granting you increased " +
+            $"{DamageColor("attack speed")} by {DamageColor(aspdBase.AsPercent())} {StackText($"+{aspdStack.AsPercent()}")} " +
+            $"and {UtilityColor("movement speed")} by {UtilityColor(aspdBase.AsPercent())} {StackText($"+{aspdStack.AsPercent()}")} " +
+            $"for {UtilityColor($"{buffDurationBase}s")}.";
 
         public override string ItemLore => "";
 
@@ -161,7 +169,8 @@ namespace SwanSongExtended.Items
 
                 if (enemyBody.healthComponent.TryGetComponent(out SetStateOnHurt ssoh) && ssoh.canBeStunned)
                 {
-                    ssoh.SetShock(5f);
+                    ShockUtilsModule.SetShockWithUpgrade(ssoh, enemyBody, body, RandomShockTarget.shockDuration);
+                    //ssoh.SetShock(RandomShockTarget.shockDuration);
                     break;
                 }
                 else

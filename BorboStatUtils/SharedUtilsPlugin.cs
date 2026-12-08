@@ -5,6 +5,7 @@ using R2API;
 using R2API.Utils;
 using RainrotSharedUtils.Frost;
 using RainrotSharedUtils.Shelters;
+using RainrotSharedUtils.Status;
 using RoR2;
 using RoR2.ContentManagement;
 using RoR2.ExpansionManagement;
@@ -83,6 +84,7 @@ namespace RainrotSharedUtils
             Assets.Init();
             ShelterUtilsModule.Init();
             FrostUtilsModule.Init();
+            ShockUtilsModule.Init();
             MacroUtils.MacroUtilsModule.Init();
             Hooks.DoHooks();
 

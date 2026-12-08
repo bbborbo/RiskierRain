@@ -1,6 +1,7 @@
 ﻿using BepInEx;
 using R2API;
 using RainrotSharedUtils.Components;
+using RainrotSharedUtils.Status;
 using RoR2;
 using RoR2.Projectile;
 using System;
@@ -377,7 +378,7 @@ namespace RainrotSharedUtils
             shockMarker.buffColor = new Color(0f, 0f, 0.6f);
             shockMarker.canStack = false;
             shockMarker.isDebuff = false;
-            shockMarker.isHidden = true;
+            shockMarker.isHidden = ShockUtilsModule.showShockMarker == false;
             Addressables.LoadAssetAsync<Sprite>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_ShockNearby.texBuffTeslaIcon_tif).Completed += ctx =>
                 shockMarker.iconSprite = ctx.Result;
             R2API.ContentAddition.AddBuffDef(shockMarker);

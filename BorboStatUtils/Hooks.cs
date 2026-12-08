@@ -1,4 +1,5 @@
-﻿using Mono.Cecil.Cil;
+﻿using EntityStates;
+using Mono.Cecil.Cil;
 using MonoMod.Cil;
 using MonoMod.RuntimeDetour;
 using R2API;
@@ -39,7 +40,8 @@ namespace RainrotSharedUtils
             On.RoR2.BuffWard.BuffTeam += ApplyDotWard;
             On.RoR2.Projectile.ProjectileOverlapLimitHits.CountOverlapHits += DecayProjectileOverlapDamage;
             On.RoR2.Projectile.ProjectileOverlapLimitHits.OnEnable += DecayProjectileRecordInitialDamage;
-            On.RoR2.SetStateOnHurt.SetShock += ApplyShockMarker;
+            On.RoR2.SetStateOnHurt.SetCustomState += ApplyShockMarker;
+            IL.RoR2.SetStateOnHurt.OnTakeDamageServer += GetUpgradedShock;
             On.EntityStates.ShockState.OnExit += ShockOnBreak;
             On.EntityStates.ShockState.OnEnter += ShockBuffEnter;
             On.RoR2.CharacterMaster.OnBodyStart += ElementCounterOnBodyStart;
@@ -80,7 +82,10 @@ namespace RainrotSharedUtils
                 bool HasEnoughNonRemovableItems(Inventory inv, int cost, ItemIndex itemIndexToIgnore = ItemIndex.None)
                 {
                     int total = 0;
-                    ItemTier tier = ItemCatalog.GetItemDef(itemIndexToIgnore).tier;
+                    ItemDef def = ItemCatalog.GetItemDef(itemIndexToIgnore);
+                    ItemTier tier = ItemTier.NoTier;
+                    if (def != null)
+                        tier = def._itemTierDef?.tier ?? def.tier;
                     foreach (ItemIndex index in inv.itemAcquisitionOrder)
                     {
                         if (index == itemIndexToIgnore)
@@ -223,16 +228,30 @@ namespace RainrotSharedUtils
 
         #region shock
 
-        private static void ApplyShockMarker(On.RoR2.SetStateOnHurt.orig_SetShock orig, SetStateOnHurt self, float duration)
+        private static void ApplyShockMarker(On.RoR2.SetStateOnHurt.orig_SetCustomState orig, SetStateOnHurt self, EntityStateIndex index, InterruptPriority interruptPriority, SetStateOnHurt.CustomStateInfo info)
         {
-            if (NetworkServer.active && self.canBeStunned)
+            if(index == EntityStateCatalog.GetStateIndex(typeof(ShockStateRed)))
             {
-                if (self.targetStateMachine.TryGetComponent(out CharacterBody body))
-                {
-                    body.AddTimedBuff(Assets.shockMarker, duration);
-                }
+                ShockUtilsModule.ApplyShockMarker(self, self.targetStateMachine.GetComponent<CharacterBody>(), info.duration);
             }
-            orig(self, duration);
+            orig(self, index, interruptPriority, info);
+        }
+        private static void GetUpgradedShock(ILContext il)
+        {
+            ILCursor c = new ILCursor(il);
+
+            bool b1 = c.TryGotoNext(MoveType.Before,
+                x => x.MatchCallOrCallvirt<SetStateOnHurt>(nameof(SetStateOnHurt.SetShock))
+                );
+            if(b1 == false)
+            {
+                SharedUtilsPlugin.DebugBreakpoint(nameof(GetUpgradedShock));
+                return;
+            }
+            c.Remove();
+
+            c.Emit(OpCodes.Ldarg_1);
+            c.EmitDelegate<Action<SetStateOnHurt, float, DamageReport>>((self, duration, damageReport) => ShockUtilsModule.SetShockWithUpgrade(self, damageReport.victimBody, damageReport.attackerBody, duration));
         }
         private static void ShockOnBreak(On.EntityStates.ShockState.orig_OnExit orig, EntityStates.ShockState self)
         {
@@ -279,7 +298,10 @@ namespace RainrotSharedUtils
             orig(self);
             if (!ShockUtilsModule.UseShockChanges)
                 return;
-            self.healthFractionToForceExit = ShockUtilsModule.shockForceExitFraction;
+            float fraction = ShockUtilsModule.shockForceExitFraction;
+            if (self is ShockStateRed)
+                fraction = ShockUtilsModule.shockForceExitFractionUpgraded;
+            self.healthFractionToForceExit = fraction;
         }
 
         private static void ShockBuffExit(On.EntityStates.ShockState.orig_OnExit orig, EntityStates.ShockState self)

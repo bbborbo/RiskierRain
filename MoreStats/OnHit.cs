@@ -24,9 +24,9 @@ namespace MoreStats
             IL.RoR2.HealthComponent.TakeDamageProcess += HealthComponent_TakeDamageProcess;
         }
 
-        public delegate void DamageHookEventHandler(HealthComponent victimHealthComponent, CharacterBody attackerBody, DamageInfo damageInfo, bool sureProc);
+        public delegate void DamageHookEventHandler(HealthComponent victimHealthComponent, CharacterBody attackerBody, DamageInfo damageInfo, bool sureProc, ref float localDamage);
         /// <summary>
-        /// Use this event to modify incoming damage. Changes made to this damageinfo will not pass to the proc chain
+        /// Use this event to modify incoming damage. Changes made to the final damage argument will not pass to the proc chain
         /// </summary>
         public static event DamageHookEventHandler GetDamageBehavior; 
         private static FieldReference ThatFuckingField;
@@ -58,6 +58,16 @@ namespace MoreStats
                 MoreStatsPlugin.DebugBreakpoint(nameof(HealthComponent_TakeDamageProcess), 2);
                 return;
             }
+            int localDamageLoc = 0;
+            bool b3 = c.TryGotoNext(MoveType.After,
+                x => x.MatchLdfld<DamageInfo>(nameof(DamageInfo.damage)),
+                x => x.MatchStloc(out localDamageLoc)
+                );
+            if (b3 == false)
+            {
+                MoreStatsPlugin.DebugBreakpoint(nameof(HealthComponent_TakeDamageProcess), 3);
+                return;
+            }
             c.Emit(OpCodes.Ldarg_0);
             c.Emit(OpCodes.Ldloc_0);
             c.Emit(OpCodes.Ldfld, ThatFuckingStructThatIHate.Fields[1]);
@@ -65,10 +75,13 @@ namespace MoreStats
             c.Emit(OpCodes.Ldfld, ThatFuckingStructThatIHate.Fields[2]);
             c.Emit(OpCodes.Ldloc_0);
             c.Emit(OpCodes.Ldfld, ThatFuckingStructThatIHate.Fields[3]);
-            c.EmitDelegate<Action<HealthComponent, CharacterBody, DamageInfo, bool>>((victimHealthComponent, attackerBody, damageInfo, sureProc) =>
+            c.Emit(OpCodes.Ldloc, localDamageLoc);
+            c.EmitDelegate<Func<HealthComponent, CharacterBody, DamageInfo, bool, float, float>>((victimHealthComponent, attackerBody, damageInfo, sureProc, localDamage) =>
             {
-                GetDamageBehavior?.Invoke(victimHealthComponent, attackerBody, damageInfo, sureProc);
+                GetDamageBehavior?.Invoke(victimHealthComponent, attackerBody, damageInfo, sureProc, ref localDamage);
+                return localDamage;
             });
+            c.Emit(OpCodes.Stloc, localDamageLoc);
         }
 
         internal static bool LocalCheckRoll(float percentChance, CharacterMaster master, bool sureProc)

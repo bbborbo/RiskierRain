@@ -831,14 +831,14 @@ namespace RiskierRain.Changes
             orig(self, damageInfo, victim);
         }
 
-        private static void AddBootsDamageBuff(HealthComponent victimHealthComponent, CharacterBody attackerBody, DamageInfo damageInfo, bool sureProc)
+        private static void AddBootsDamageBuff(HealthComponent victimHealthComponent, CharacterBody attackerBody, DamageInfo damageInfo, bool sureProc, ref float localDamage)
         {
             if (attackerBody == null || attackerBody.inventory == null)
                 return;
             int count = attackerBody.inventory.GetItemCountEffective(DLC3Content.Items.CritAtLowerElevation);
             if (count <= 0)
                 return;
-            damageInfo.damage *= 1 + bootsDamageBonusBase + (bootsDamageBonusStack * (count - 1));
+            localDamage *= 1 + bootsDamageBonusBase + (bootsDamageBonusStack * (count - 1));
             damageInfo.damageColorIndex = DamageColorIndex.Nearby;
             EffectManager.SimpleImpactEffect(HealthComponent.AssetReferences.diamondDamageBonusImpactEffectPrefab, damageInfo.position, attackerBody.corePosition - victimHealthComponent.body.corePosition, true);
         }

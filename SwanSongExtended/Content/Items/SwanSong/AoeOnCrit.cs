@@ -184,10 +184,10 @@ I told you. I. Dont. FUCKING. CARE.";
         public override void Hooks()
         {
             GetStatCoefficients += AoeOnCritBaseCrit;
-            On.RoR2.GlobalEventManager.OnCrit += AoEOnCritOnCrit;
+            On.RoR2.GlobalEventManager.OnCrit += AoeOnCritOnCrit;
         }
 
-        private void AoEOnCritOnCrit(On.RoR2.GlobalEventManager.orig_OnCrit orig, GlobalEventManager self, CharacterBody body, DamageInfo damageInfo, CharacterMaster master, float procCoefficient, ProcChainMask procChainMask)
+        private void AoeOnCritOnCrit(On.RoR2.GlobalEventManager.orig_OnCrit orig, GlobalEventManager self, CharacterBody body, DamageInfo damageInfo, CharacterMaster master, float procCoefficient, ProcChainMask procChainMask)
         {
             orig(self, body, damageInfo, master, procCoefficient, procChainMask);
 

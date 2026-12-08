@@ -16,6 +16,8 @@ using SwanSongExtended.Modules;
 using UnityEngine.AddressableAssets;
 using static RainrotSharedUtils.Styling;
 using RainrotSharedUtils.Status;
+using EntityStates.Drone.Command;
+using RoR2.Orbs;
 
 [assembly: HG.Reflection.SearchableAttribute.OptIn]
 namespace SwanSongExtended.Items
@@ -118,6 +120,7 @@ namespace SwanSongExtended.Items
         [ItemDefAssociation(useOnServer = true, useOnClient = false)]
         private static ItemDef GetItemDef() => RandomShockTarget.GetItem();
 
+        Vector3 shockOrigin => body.corePosition;
         float countdown = 0;
         void OnEnable()
         {
@@ -134,6 +137,11 @@ namespace SwanSongExtended.Items
             if (countdown > 0)
                 return;
             countdown = RandomShockTarget.shockInterval;
+
+            if (CommandBombardment.muzzleFlashPrefab != null)
+            {
+                EffectManager.SimpleEffect(CommandBombardment.muzzleFlashPrefab, shockOrigin, Util.QuaternionSafeLookRotation(UnityEngine.Random.insideUnitSphere), true);
+            }
 
             SphereSearch sphereSearch = new SphereSearch
             {
@@ -169,7 +177,26 @@ namespace SwanSongExtended.Items
 
                 if (enemyBody.healthComponent.TryGetComponent(out SetStateOnHurt ssoh) && ssoh.canBeStunned)
                 {
-                    ShockUtilsModule.SetShockWithUpgrade(ssoh, enemyBody, body, RandomShockTarget.shockDuration);
+                    CommandBombardment.BombardmentOrb bombardmentOrb = new CommandBombardment.BombardmentOrb();
+                    bombardmentOrb.orbEffect = CommandBombardment.orbEffectPrefab;
+                    bombardmentOrb.damageValue = 1;
+                    bombardmentOrb.isCrit = false;
+                    bombardmentOrb.teamIndex = body.teamComponent.teamIndex;
+                    bombardmentOrb.attacker = body.gameObject;
+                    bombardmentOrb.procCoefficient = 1;
+                    bombardmentOrb.procChainMask = default(ProcChainMask);
+                    bombardmentOrb.origin = shockOrigin;
+                    bombardmentOrb.target = hurtBoxesList[i];
+                    bombardmentOrb.speed = 200f;
+                    bombardmentOrb.bouncesRemaining = 0;
+                    bombardmentOrb.range = RandomShockTarget.buffRange;
+                    bombardmentOrb.damageCoefficientPerBounce = 1;// AoeOnCrit.lastBounceDamageMultiplier;
+                    bombardmentOrb.bouncedObjects = new List<HealthComponent>() { healthComponent };
+                    bombardmentOrb.damageColorIndex = DamageColorIndex.Item;
+                    bombardmentOrb.damageType = new DamageTypeCombo(DamageType.Shock5s | DamageType.Silent, DamageTypeExtended.Electrical, DamageSource.NoneSpecified);
+                    OrbManager.instance.AddOrb(bombardmentOrb);
+
+                    //ShockUtilsModule.SetShockWithUpgrade(ssoh, enemyBody, body, RandomShockTarget.shockDuration);
                     //ssoh.SetShock(RandomShockTarget.shockDuration);
                     break;
                 }

@@ -84,7 +84,10 @@ namespace SwanSongExtended.Modules
             if (self.TryGetComponent(out superScrap))
             {
                 if(superScrap.itemType == ItemStorageType.Permanent || superScrap.itemType == ItemStorageType.Temporary || superScrap.itemType == ItemStorageType.Rental)
+                {
                     self.storageType = superScrap.itemType;
+                    superScrap.itemType = ItemStorageType.Permanent;
+                }
             }
 
             orig(self, isDuplicated);

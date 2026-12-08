@@ -45,7 +45,7 @@ namespace SwanSongExtended.Components
             Interactor activator = purchaseInteraction.lastActivator;
             if (purchaseInteraction.available == false || activator == null)
                 return;
-            if(paymentCreditsTotal > purchaseInteraction.cost || (ChimeraScrap.shouldSuperScrapOverBuy && paymentCreditsTotal > 0))
+            if(paymentCreditsTotal >= purchaseInteraction.cost || (ChimeraScrap.shouldSuperScrapOverBuy && paymentCreditsTotal > 0))
             {
                 if (TryPay(activator))
                     return;

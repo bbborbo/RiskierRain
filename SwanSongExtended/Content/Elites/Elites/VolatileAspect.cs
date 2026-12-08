@@ -92,11 +92,13 @@ namespace SwanSongExtended.Elites
             On.RoR2.GlobalEventManager.OnHitAllProcess+= VolatileOnHit;
             //On.RoR2.CharacterBody.FixedUpdate += VolatileMortar;
             On.RoR2.CharacterBody.AddBuff_BuffIndex += VolatileBuffCheck;
-            On.RoR2.GlobalEventManager.OnCharacterDeath += SpiteOnDeath;
+            GlobalEventManager.onDeathProcServer += BombOnDeath;
         }
 
-        private void SpiteOnDeath(On.RoR2.GlobalEventManager.orig_OnCharacterDeath orig, GlobalEventManager self, DamageReport damageReport)
+        private void BombOnDeath(DamageReport damageReport)
         {
+            if (damageReport.victimBody == null || damageReport.victimMaster == null)
+                return;
             CharacterBody victimBody = damageReport.victimBody;
             CharacterMaster victimMaster = damageReport.victimMaster;
             if (victimBody && victimBody.healthComponent.globalDeathEventChanceCoefficient >= 1)
@@ -111,7 +113,7 @@ namespace SwanSongExtended.Elites
                     int bonusMineCount = (int)Mathf.Ceil(radiusForBonus * VolatileAspect.minesPerSize);
                     if (bonusMineCount > 0)
                     {
-                        for(int i = 0; i <= bonusMineCount; i++)
+                        for (int i = 0; i <= bonusMineCount; i++)
                         {
                             Vector3 dir = UnityEngine.Random.insideUnitSphere + Vector3.up * 1.6f;
                             FireVolatileLandmine(victimBody, spawnPosition, dir);
@@ -136,8 +138,6 @@ namespace SwanSongExtended.Elites
                     damageTypeOverride = damageType
                 });
             }
-
-            orig(self, damageReport);
         }
 
         private void VolatileBuffCheck(On.RoR2.CharacterBody.orig_AddBuff_BuffIndex orig, CharacterBody self, BuffIndex buffType)

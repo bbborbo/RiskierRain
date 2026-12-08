@@ -17,16 +17,6 @@ namespace SwanSongExtended.Items
         public static ItemDef unbrokenItemDef;
         public static ItemDef usedItemDef;
 
-        public static string brokenDesc = $"The first printer used on each stage prints {creditsRentBase} additional Ethereal copies. ";
-        public static string brokenFullDesc = $"The first printer used on each stage prints {UtilityColor(creditsRentBase.ToString())} additional Ethereal copies {StackText($"+{creditsRentStack}")}. ";
-        public static string brokenDescUsed = "At the start of each stage, it transforms into Broken Record.";
-        public static string usedSuffix = " (Scratched)";
-
-        public static string unbrokenNameSilly = "Unbroken Record";
-        public static string unbrokenNameNotSilly = "Perfect Record";
-        public static string unbrokenPickup = "I am untouchable!";
-        public static string unbrokenDesc = "Breaks upon taking damage.";
-
         public static bool theSilliness = true;
         public static bool useUnbrokenItem = true;
         public static int creditsPermBase = 0;
@@ -35,6 +25,16 @@ namespace SwanSongExtended.Items
         public static int creditsTempStack = 0;
         public static int creditsRentBase = 2;
         public static int creditsRentStack = 2;
+
+        public static string brokenDesc => $"The first printer used on each stage prints {creditsRentBase} additional Ethereal copies. ";
+        public static string brokenFullDesc => $"The first printer used on each stage prints {UtilityColor(creditsRentBase.ToString())} additional Ethereal copies {StackText($"+{creditsRentStack}")}. ";
+        public static string brokenDescUsed = "At the start of each stage, it transforms into Broken Record.";
+        public static string usedSuffix = " (Scratched)";
+
+        public static string unbrokenNameSilly = "Unbroken Record";
+        public static string unbrokenNameNotSilly = "Perfect Record";
+        public static string unbrokenPickup = "I am untouchable!";
+        public static string unbrokenDesc = "Breaks upon taking damage.";
         public override string ItemName => "Broken Record";
 
         public override string ItemLangTokenName => "BROKENRECORD";
@@ -73,10 +73,10 @@ namespace SwanSongExtended.Items
             }
             if(theSilliness == false)
             {
-                DoLangForItem(ItemsDef, ItemName, brokenDesc, brokenDesc, ItemLore);
+                DoLangForItem(ItemsDef, ItemName, brokenDesc, brokenFullDesc, ItemLore);
             }
             usedItemDef = CreateNewUntieredItem("SCRATCHEDRECORD", LoadItemIcon("texIconBrokenRecordUsed"), canBeTemporary: CanBeTemporary, canBeRental: CanBeRental);
-            DoLangForItem(unbrokenItemDef, ItemName + usedSuffix, brokenDescUsed, brokenDescUsed);
+            DoLangForItem(usedItemDef, ItemName + usedSuffix, brokenDescUsed + brokenDescUsed + brokenDescUsed.Substring(0, 9), brokenDescUsed + brokenDescUsed + brokenDescUsed);
 
             ItemAPI.ApplyTagToItem(nameof(PrinterProtection), ItemsDef);
             //ItemAPI.ApplyTagToItem(nameof(PrinterProtection), unbrokenItemDef);

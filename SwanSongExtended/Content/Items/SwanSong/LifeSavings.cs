@@ -36,9 +36,9 @@ namespace SwanSongExtended.Items
 
         public override string ItemPickupDesc => "Put extra gold into savings. Cashed in when attempting a purchase you cant afford.";
 
-        public override string ItemFullDescription => $"Gain {UtilityColor(savingsRateBase.AsPercent())} {StackText($"{savingsRateStack.AsPercent()}")} extra gold, {UtilityColor("stored in savings")}. Turns into {UtilityColor("scrap")} when attempting to purchase an interactable you cannot afford, {UtilityColor("releasing the stored gold")}. Stored gold persists between stages.";
+        public override string ItemFullDescription => $"Gain {UtilityColor(savingsRateBase.AsPercent())} {StackText($"+{savingsRateStack.AsPercent()}")} extra gold, {UtilityColor("stored in savings")}. Turns into {UtilityColor("scrap")} when attempting to purchase an interactable you cannot afford, {UtilityColor("releasing the stored gold")}. Stored gold persists between stages.";
 
-        public override string ItemLore => "When pigs fly, I'll be on the flight B741!";
+        public override string ItemLore => "";
 
         public override ItemTier Tier => ItemTier.Tier1;
 
@@ -56,8 +56,9 @@ namespace SwanSongExtended.Items
         public override void Init()
         {
             base.Init();
-            wadItemDef = CreateNewUntieredItem("PIGGYBANKWAD", null, isHidden: true);
-            wadBuffDef = Content.CreateAndAddBuff("bdPiggyBankWad", Addressables.LoadAssetAsync<Sprite>("RoR2/Base/CritOnUse/texBuffFullCritIcon.tif").WaitForCompletion(), Color.green, true, false);
+            wadItemDef = CreateNewUntieredItem("PIGGYBANKWAD", null, isHidden: hideWad);
+            Sprite s = Addressables.LoadAssetAsync<Sprite>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_CritOnUse.texBuffFullCritIcon_tif_texBuffFullCritIcon_).WaitForCompletion();
+            wadBuffDef = Content.CreateAndAddBuff("bdPiggyBankWad", s, Color.green, true, false);
             ItemAPI.ApplyTagToItem(nameof(RainrotSharedUtils.SharedUtilsPlugin.PrinterProtection), ItemsDef);
         }
 
@@ -68,7 +69,46 @@ namespace SwanSongExtended.Items
             On.EntityStates.Duplicator.Duplicating.DropDroplet += DuplicatorSpewChunks;
             On.EntityStates.Scrapper.ScrappingToIdle.OnEnter += ScrapperSpewChunks;
             On.RoR2.PurchaseInteraction.OnInteractionBegin += LifeSavingsInteraction;
+            On.RoR2.PurchaseInteraction.GetInteractability += LifeSavingsInteractability;
+            On.RoR2.PurchaseInteraction.CanBeAffordedByInteractor += LifeSavingsAffordability;
+            On.RoR2.ScrapperController.BeginScrapping_UniquePickup += LifeSavingsPayScrapper;
         }
+
+        private void LifeSavingsPayScrapper(On.RoR2.ScrapperController.orig_BeginScrapping_UniquePickup orig, ScrapperController self, UniquePickup pickupToTake)
+        {
+            if (NetworkServer.active == true)
+            {
+                PickupDef pickup = PickupCatalog.GetPickupDef(pickupToTake.pickupIndex);
+                if(pickup != null)
+                {
+                    if(self.interactor.TryGetComponent(out CharacterBody activatorBody))
+                        if(ItemCatalog.GetItemDef((pickup != null) ? pickup.itemIndex : ItemIndex.None) == ItemsDef)
+                            BreakSavingsAtPrinter(activatorBody, self.gameObject);
+                }
+            }
+
+            orig(self, pickupToTake);
+        }
+
+        private bool LifeSavingsAffordability(On.RoR2.PurchaseInteraction.orig_CanBeAffordedByInteractor orig, PurchaseInteraction self, Interactor activator)
+        {
+            bool b = orig(self, activator);
+            return b;
+        }
+
+        private Interactability LifeSavingsInteractability(On.RoR2.PurchaseInteraction.orig_GetInteractability orig, PurchaseInteraction self, Interactor activator)
+        {
+            Interactability interactability = orig(self, activator);
+            if(interactability == Interactability.ConditionsNotMet && self.costType == CostTypeIndex.Money && self.cost > 0)
+            {
+                if (activator.TryGetComponent(out LifeSavingsBehavior savings))
+                {
+                    return Interactability.Available;
+                }
+            }
+            return interactability;
+        }
+
         public static void SpewChunks(Vector3 origin, int chunkCount, float goldValue)
         {
             GameObject moneyPackPrefab = Addressables.LoadAssetAsync<GameObject>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_BonusGoldPackOnKill.BonusMoneyPack_prefab).WaitForCompletion();
@@ -101,12 +141,23 @@ namespace SwanSongExtended.Items
                     {
                         if (savings.body.HasBuff(LifeSavings.wadBuffDef))
                         {
-                            SpewChunks(self.GetPosition(), savings.wadCount, savings.totalSavings);
+                            DoItemTransformation(savings.body, ItemsDef, RoR2Content.Items.ScrapWhite, savings.stack, CharacterMasterNotificationQueue.TransformationType.ConsumedItem);
+                            float delay = 1f;
+                            //SpewChunks(self.GetPosition(), savings.wadCount, savings.totalSavings);
+                            GoldChunksOnPrint chunks = null;
+                            if (self.TryGetComponent(out chunks) == false)
+                            {
+                                chunks = self.gameObject.AddComponent<GoldChunksOnPrint>();
+                                chunks.chunkCount = savings.body.inventory.GetItemCountEffective(wadItemDef) + 1;
+                            }
+                            chunks.goldValue += savings.totalSavings;
+                            chunks.spewDelay = delay;
+                            savings.ClearSavings();
 
                             EffectData effectData = new EffectData
                             {
                                 origin = activator.transform.position,
-                                genericFloat = 2f, //duration
+                                genericFloat = delay, //duration
                                 genericUInt = Util.IntToUintPlusOne((int)this.ItemsDef.itemIndex)
                             };
                             effectData.SetNetworkedObjectReference(self.gameObject);
@@ -123,6 +174,7 @@ namespace SwanSongExtended.Items
             orig(self);
             if(self.gameObject.TryGetComponent(out GoldChunksOnPrint chunks))
             {
+                Debug.Log("Scrapper spew");
                 chunks.SpewChunks(self.transform.position);
             }
         }
@@ -132,6 +184,7 @@ namespace SwanSongExtended.Items
             orig(self);
             if (self.gameObject.TryGetComponent(out GoldChunksOnPrint chunks))
             {
+                Debug.Log("Printer spew");
                 Vector3 origin = self.transform.position;
                 if (self.gameObject.TryGetComponent(out ShopTerminalBehavior terminal))
                     origin = terminal.dropTransform?.position ?? terminal.transform.position;
@@ -141,27 +194,34 @@ namespace SwanSongExtended.Items
 
         private void LifeSavingsPayCost(On.RoR2.CostTypeDef.orig_PayCost_PayCostContext_PayCostResults orig, CostTypeDef self, CostTypeDef.PayCostContext context, CostTypeDef.PayCostResults result)
         {
+            orig(self, context, result);
             if (result.HasTakenItem(ItemsDef.itemIndex))
             {
-                CharacterMasterNotificationQueue.CustomOverrideInfo overrideInfo = new CharacterMasterNotificationQueue.CustomOverrideInfo
-                {
-                    titleText = ItemName,
-                    descriptionText = itemCostNotification
-                };
-                CharacterMasterNotificationQueue.SendCustomNotification(context.activatorMaster, ItemsDef.itemIndex, overrideInfo);
-
-                if(context.activatorBody.TryGetComponent(out LifeSavingsBehavior savings))
-                {
-                    GoldChunksOnPrint chunks = null;
-                    if (context.purchasedObject.TryGetComponent(out chunks) == false)
-                    {
-                        chunks = context.purchasedObject.AddComponent<GoldChunksOnPrint>();
-                        chunks.chunkCount = context.activatorInventory.GetItemCountEffective(wadItemDef) + 1;
-                    }
-                    chunks.goldValue += savings.totalSavings;
-                }
+                Debug.Log("sdfjhbsjdsbhjcjbhdhbj");
+                BreakSavingsAtPrinter(context.activatorBody, context.purchasedObject);
             }
-            orig(self, context, result);
+        }
+
+        private void BreakSavingsAtPrinter(CharacterBody body, GameObject purchasedObject)
+        {
+            CharacterMasterNotificationQueue.CustomOverrideInfo overrideInfo = new CharacterMasterNotificationQueue.CustomOverrideInfo
+            {
+                titleText = ItemName,
+                descriptionText = itemCostNotification
+            };
+            CharacterMasterNotificationQueue.SendCustomNotification(body.master, ItemsDef.itemIndex, overrideInfo);
+
+            if (body.TryGetComponent(out LifeSavingsBehavior savings))
+            {
+                GoldChunksOnPrint chunks = null;
+                if (purchasedObject.TryGetComponent(out chunks) == false)
+                {
+                    chunks = purchasedObject.AddComponent<GoldChunksOnPrint>();
+                    chunks.chunkCount = body.inventory.GetItemCountEffective(wadItemDef) + 1;
+                }
+                chunks.goldValue += savings.totalSavings;
+                savings.ClearSavings();
+            }
         }
     }
     public class LifeSavingsBehavior : BaseItemBodyBehavior
@@ -176,50 +236,46 @@ namespace SwanSongExtended.Items
         public float totalSavings => savings + body.inventory.GetItemCountPermanent(LifeSavings.wadItemDef) * wadValue;
         public void ClearSavings()
         {
-            body.inventory.RemoveItemPermanent(LifeSavings.wadItemDef, wadCount);
             savings = 0;
+            body.inventory.RemoveItemPermanent(LifeSavings.wadItemDef, body.inventory.GetItemCountPermanent(LifeSavings.wadItemDef));
             RecalculateSavingsRate();
         }
         void RecalculateSavingsRate()
         {
             wadCount = body.inventory.GetItemCountPermanent(LifeSavings.wadItemDef);
             body.SetBuffCount(LifeSavings.wadBuffDef.buffIndex, wadCount);
-            savingsRate = ItemBase.GetStackValue(LifeSavings.savingsRateBase, LifeSavings.savingsRateStack, stack) * ( 1f / (1f + LifeSavings.savingsRateReductionPerWad * wadCount));
+
+            float baseSavingsRate = LifeSavings.savingsRateBase + LifeSavings.savingsRateStack * (stack - 1);//ItemBase.GetStackValue(LifeSavings.savingsRateBase, LifeSavings.savingsRateStack, stack)
+            savingsRate = baseSavingsRate * (1f / (1f + LifeSavings.savingsRateReductionPerWad * wadCount));
         }
         void OnEnable()
         {
+            savings = 0;
             wadValue = CoinGun.CurrentBaseChestCost(LifeSavings.wadBaseValue);
+            RecalculateSavingsRate();
             body.master.OnGoldCollected += AccrueSavings;
         }
         void OnDisable()
         {
+            body.SetBuffCount(LifeSavings.wadBuffDef.buffIndex, 0);
             body.master.OnGoldCollected -= AccrueSavings;
+        }
+
+        public override void OnInventoryRefresh()
+        {
+            base.OnInventoryRefresh();
+            RecalculateSavingsRate();
         }
 
         private void AccrueSavings(float goldEarned)
         {
             savings += goldEarned * savingsRate;
-            while(savings >= wadValue)
+            Debug.Log(savings);
+            while (savings >= wadValue)
             {
                 savings -= wadValue;
                 body.inventory.GiveItemPermanent(LifeSavings.wadItemDef);
                 RecalculateSavingsRate();
-            }
-        }
-
-        private void FixedUpdate()
-        {
-            bool isBuffed = this.body.HasBuff(BottleCloud.cloudReadyBuff);
-            bool isDebuffed = this.body.HasBuff(BottleCloud.cloudNotReadyBuff);
-            bool isNeither = !isBuffed && !isDebuffed;
-            if (isNeither)
-            {
-                this.body.AddBuff(BottleCloud.cloudReadyBuff);
-            }
-            bool isBoth = isBuffed && isDebuffed;
-            if (isBoth)
-            {
-                this.body.RemoveBuff(BottleCloud.cloudReadyBuff);
             }
         }
     }

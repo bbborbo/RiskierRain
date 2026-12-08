@@ -1,6 +1,7 @@
 ﻿using Mono.Cecil.Cil;
 using MonoMod.Cil;
 using MonoMod.RuntimeDetour;
+using R2API;
 using RainrotSharedUtils.Components;
 using RainrotSharedUtils.Status;
 using RoR2;
@@ -68,34 +69,44 @@ namespace RainrotSharedUtils
             c.EmitDelegate<Func<ItemIndex, CostTypeDef.PayCostContext, ItemIndex>>((currentIndex, context) =>
             {
                 ///this could be optimized with a list of item indices that are DoNotPrint but....
-                if (IsDoNotPrint(currentIndex) == false)
+                //if this item is not marked as protected, proceed as normal
+                if (IsDoNotPrint(currentIndex) == false || currentIndex == context.avoidedItemIndex)
                     return currentIndex;
-                if (DoesNotHaveEnoughNonRemovableItems(context.activatorInventory, context.cost, currentIndex))
-                    return currentIndex;
-                return context.avoidedItemIndex;
+                //if this item is marked as protected, treat it like the item being printed as long as there are other items to take
+                if (HasEnoughNonRemovableItems(context.activatorInventory, context.cost, context.avoidedItemIndex))
+                    return context.avoidedItemIndex;
+                return currentIndex;
 
-                bool DoesNotHaveEnoughNonRemovableItems(Inventory inv, int cost, ItemIndex itemIndexToIgnore = ItemIndex.None)
+                bool HasEnoughNonRemovableItems(Inventory inv, int cost, ItemIndex itemIndexToIgnore = ItemIndex.None)
                 {
                     int total = 0;
+                    ItemTier tier = ItemCatalog.GetItemDef(itemIndexToIgnore).tier;
                     foreach (ItemIndex index in inv.itemAcquisitionOrder)
                     {
                         if (index == itemIndexToIgnore)
                             continue;
-                        if (IsDoNotPrint(index))
-                            continue;
                         if (inv._disabledItems.Contains(index))
+                            continue;
+                        ItemDef itemDef = ItemCatalog.GetItemDef(index);
+                        if (itemDef.tier != tier)
+                            continue;
+                        if (IsProtected(itemDef))
                             continue;
 
                         total += inv.GetItemCountPermanent(index);
                         if (total >= cost)
-                            return false;
+                            return true;
                     }
-                    return true;
+                    return false;
                 }
 
                 bool IsDoNotPrint(ItemIndex item)
                 {
-                    return ItemCatalog.GetItemDef(item).ContainsTag(PrinterProtection);
+                    return IsProtected(ItemCatalog.GetItemDef(item));
+                }
+                bool IsProtected(ItemDef item)
+                {
+                    return item.ContainsTag(PrinterProtection);
                 }
             });
             c.Emit(OpCodes.Stloc, currentLoc);

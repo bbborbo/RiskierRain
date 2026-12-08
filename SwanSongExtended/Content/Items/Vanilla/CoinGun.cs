@@ -22,7 +22,7 @@ namespace SwanSongExtended.Items
     class CoinGun : ItemBase<CoinGun>
     {
 
-        static Sprite defaultSprite = Addressables.LoadAssetAsync<Sprite>("RoR2/Base/CritOnUse/texBuffFullCritIcon.tif").WaitForCompletion();
+        static Sprite defaultSprite = Addressables.LoadAssetAsync<Sprite>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_CritOnUse.texBuffFullCritIcon_tif_texBuffFullCritIcon_).WaitForCompletion();
         public static int baseGoldChunk = 25;
         public static bool includeDeploys = true;
 
@@ -119,7 +119,8 @@ What happened to all of our gold?";
         }
         void CreateBuff()
         {
-            damageBuff = GenerateCoinDamageBuff("", new Color(0.7f, 0.5f, 0.2f));
+            Sprite s = Addressables.LoadAssetAsync<Sprite>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_CritOnUse.texBuffFullCritIcon_tif_texBuffFullCritIcon_).WaitForCompletion();
+            damageBuff = GenerateCoinDamageBuff("", new Color(0.7f, 0.5f, 0.2f), s);
             List<BuffDefStockThresholdIcon.StackIconOverride> overrides = new List<BuffDefStockThresholdIcon.StackIconOverride>();
             //silver
             overrides.Add(new BuffDefStockThresholdIcon.StackIconOverride()

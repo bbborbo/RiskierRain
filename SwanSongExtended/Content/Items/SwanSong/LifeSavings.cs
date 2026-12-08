@@ -47,6 +47,8 @@ namespace SwanSongExtended.Items
         public override GameObject ItemModel => LoadDropPrefab("PickupLifeSavings");
 
         public override Sprite ItemIcon => LoadItemIcon("texIconLifeSavings");
+        public override bool CanBeRental => false;
+        public override bool CanBeTemporary => false;
 
         public override ItemDisplayRuleDict CreateItemDisplayRules()
         {
@@ -174,7 +176,6 @@ namespace SwanSongExtended.Items
             orig(self);
             if(self.gameObject.TryGetComponent(out GoldChunksOnPrint chunks))
             {
-                Debug.Log("Scrapper spew");
                 chunks.SpewChunks(self.transform.position);
             }
         }
@@ -184,7 +185,6 @@ namespace SwanSongExtended.Items
             orig(self);
             if (self.gameObject.TryGetComponent(out GoldChunksOnPrint chunks))
             {
-                Debug.Log("Printer spew");
                 Vector3 origin = self.transform.position;
                 if (self.gameObject.TryGetComponent(out ShopTerminalBehavior terminal))
                     origin = terminal.dropTransform?.position ?? terminal.transform.position;
@@ -197,7 +197,6 @@ namespace SwanSongExtended.Items
             orig(self, context, result);
             if (result.HasTakenItem(ItemsDef.itemIndex))
             {
-                Debug.Log("sdfjhbsjdsbhjcjbhdhbj");
                 BreakSavingsAtPrinter(context.activatorBody, context.purchasedObject);
             }
         }
@@ -270,7 +269,6 @@ namespace SwanSongExtended.Items
         private void AccrueSavings(float goldEarned)
         {
             savings += goldEarned * savingsRate;
-            Debug.Log(savings);
             while (savings >= wadValue)
             {
                 savings -= wadValue;

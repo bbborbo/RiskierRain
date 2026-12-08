@@ -47,13 +47,13 @@ namespace SwanSongExtended.Items
 
         public override ItemTier Tier => ItemTier.Tier2;
 
-        public override ItemTag[] ItemTags => new ItemTag[] { ItemTag.InteractableRelated, ItemTag.Utility, ItemTag.Technology, ItemTag.AIBlacklist, ItemTag.OnStageBeginEffect};
+        public override ItemTag[] ItemTags => new ItemTag[] { ItemTag.InteractableRelated, ItemTag.Utility, ItemTag.Technology, ItemTag.AIBlacklist, ItemTag.OnStageBeginEffect, ItemTag.CannotDuplicate };
 
         public override GameObject ItemModel => LoadDropPrefab("PickupBrokenRecord");
 
         public override Sprite ItemIcon => LoadItemIcon("texIconBrokenRecord");
         public override bool CanBeTemporary => true;
-        public override bool CanBeRental => true;
+        public override bool CanBeRental => false;
 
         public override ItemDisplayRuleDict CreateItemDisplayRules()
         {

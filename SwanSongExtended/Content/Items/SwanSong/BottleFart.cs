@@ -17,12 +17,70 @@ using static MoreStats.JumpAPI;
 using SwanSongExtended.Modules;
 using RoR2.Items;
 using MoreStats;
+using R2API.Networking.Interfaces;
 
 [assembly: HG.Reflection.SearchableAttribute.OptIn]
 
 namespace SwanSongExtended.Items
 {
-    class BottleFart : ItemBase<BottleFart>
+    public class SyncFart : INetMessage
+    {
+        GameObject senderObject;
+        float radius;
+        public SyncFart()
+        {
+        }
+        public SyncFart(GameObject senderObject, float radius)
+        {
+            this.senderObject = senderObject;
+            this.radius = radius;
+        }
+
+        public void Serialize(NetworkWriter writer)
+        {
+            writer.Write(this.senderObject);
+            writer.Write((double)this.radius);
+        }
+        public void Deserialize(NetworkReader reader)
+        {
+            this.senderObject = reader.ReadGameObject();
+            this.radius = (float)reader.ReadDouble();
+        }
+
+        public void OnReceived()
+        {
+            if (!NetworkServer.active)
+                return;
+            CharacterBody attacker = senderObject.GetComponent<CharacterBody>();
+            int stack = BottleFart.instance.GetCount(attacker);
+            float damageCoefficient = attacker.damage * ItemBase.GetStackValue(BottleFart.fartBaseDamageCoefficient, BottleFart.fartStackDamageCoefficient, stack);
+            bool crit = Util.CheckRoll(attacker.crit, attacker.master);
+
+            BlastAttack blastAttack = new BlastAttack();
+            blastAttack.radius = radius;
+            blastAttack.procCoefficient = BottleFart.fartZoneProcCoefficient;
+            blastAttack.position = senderObject.transform.position;
+            blastAttack.attacker = senderObject;
+            blastAttack.crit = crit;
+            blastAttack.baseDamage = damageCoefficient;
+            blastAttack.falloffModel = BlastAttack.FalloffModel.None;
+            blastAttack.damageType = new DamageTypeCombo(DamageType.CrippleOnHit, DamageTypeExtended.Generic, DamageSource.NoneSpecified);
+            blastAttack.baseForce = StealthMode.blastAttackForce;
+            blastAttack.teamIndex = TeamComponent.GetObjectTeam(blastAttack.attacker);
+            blastAttack.attackerFiltering = AttackerFiltering.NeverHitSelf;
+            blastAttack.Fire();
+
+            FireProjectileInfo fireProjectileInfo = new FireProjectileInfo();
+            fireProjectileInfo.owner = attacker.gameObject;
+            fireProjectileInfo.crit = crit;
+            fireProjectileInfo.position = attacker.footPosition;
+            fireProjectileInfo.projectilePrefab = BottleFart.fartZone;
+            fireProjectileInfo.damage = damageCoefficient;
+
+            ProjectileManager.instance.FireProjectile(fireProjectileInfo);
+        }
+    }
+    public class BottleFart : ItemBase<BottleFart>
     {
         public override int loadOrder => 1;
         public override bool GetPrerequisites()
@@ -30,20 +88,20 @@ namespace SwanSongExtended.Items
             return BottleCloud.GetBottleCloudConfig();
         }
         public override string ConfigName => "Items : Fart In A Jar";
-        static GameObject fartZone;
-        static GameObject novaEffectPrefab = null;// LegacyResourcesAPI.Load<GameObject>("prefabs/effects/JellyfishNova");
+        public static GameObject fartZone;
+        public static GameObject novaEffectPrefab = null;// LegacyResourcesAPI.Load<GameObject>("prefabs/effects/JellyfishNova");
         public static BuffDef fartReadyBuff;
         public static BuffDef fartNotReadyBuff;
         public static bool fartReadyBuffHidden = false;
         public static bool fartNotReadyBuffHidden = false;
         internal static float smokeBombRadius = 11f;
         internal static float smokeBombRadiusStack = 0f;
-        static float fartBaseDamageCoefficient = 2f;
-        static float fartStackDamageCoefficient = 1f;
-        static float fartZoneProcCoefficient => (1 / fartZoneResetFrequency) / (3); //3 is the base duration of cripple proc, this makes it the minimum proc coefficient for constant cripple
-        static float fartZoneDuration = 4f; //7
-        static float fartZoneResetFrequency = 3f;
-        static int fartCooldown = 4;
+        public static float fartBaseDamageCoefficient = 2f;
+        public static float fartStackDamageCoefficient = 1f;
+        public static float fartZoneProcCoefficient => (1 / fartZoneResetFrequency) / (3); //3 is the base duration of cripple proc, this makes it the minimum proc coefficient for constant cripple
+        public static float fartZoneDuration = 4f; //7
+        public static float fartZoneResetFrequency = 3f;
+        public static int fartCooldown = 4;
 
         public static float verticalBonusOnFartJump = 0.15f;
 
@@ -114,12 +172,13 @@ namespace SwanSongExtended.Items
             List<HurtBox> hurtboxBuffer = BottleCloud.GetEnemiesWithinRadius(body.teamComponent.teamIndex, radius, body.corePosition);
             if (hurtboxBuffer.Count <= 0)
                 return false;
+            hurtboxBuffer.Clear();
 
             JumpAPI.ProposeJumpPowerBonusForCurrentJump(vBonus: BottleCloud.verticalBonusOnCloudJump);
 
             SetCloudCooldown(body, fartCooldown);
 
-            CreateFartCloud(body, hurtboxBuffer);
+            CreateFartCloud(body, radius, hurtboxBuffer);
 
             return true;
         }
@@ -144,13 +203,12 @@ namespace SwanSongExtended.Items
                 return;
 
             if (body.HasBuff(fartReadyBuff))
-                body.RemoveBuff(fartReadyBuff);
-            if (body.HasBuff(fartNotReadyBuff))
-                body.ClearTimedBuffs(fartNotReadyBuff.buffIndex);
+                body.RemoveBuffAuthority(fartReadyBuff.buffIndex);
 
-            for (int i = 1; i <= duration; i++)
+            int buffCount = body.GetBuffCount(fartNotReadyBuff);
+            for (int i = buffCount + 1; i <= duration; i++)
             {
-                body.AddTimedBuff(fartNotReadyBuff.buffIndex, i);
+                body.AddTimedBuffAuthority(fartNotReadyBuff.buffIndex, i);
             }
         }
 
@@ -185,43 +243,11 @@ namespace SwanSongExtended.Items
         }
 
 
-        internal static void CreateFartCloud(CharacterBody attacker, List<HurtBox> victims)
+        internal static void CreateFartCloud(CharacterBody attacker, float radius, List<HurtBox> victims)
         {
             if (fartZone == null)
                 return;
-            int stack = BottleFart.instance.GetCount(attacker, false);
-
-            float fartDamage = attacker.damage * GetStackValue(fartBaseDamageCoefficient, fartStackDamageCoefficient, stack);
-            bool fartCrit = Util.CheckRoll(attacker.crit, attacker.master);
-            for (int i = 0; i < victims.Count; i++)
-            {
-                HurtBox hurtBox = victims[i];
-                CharacterBody vBody = hurtBox.healthComponent?.body;
-                if (vBody)
-                {
-
-                    DamageInfo damageInfo = new DamageInfo();
-                    damageInfo.damage = fartDamage;
-                    damageInfo.procCoefficient = fartZoneProcCoefficient;
-                    damageInfo.attacker = attacker.gameObject;
-                    damageInfo.crit = fartCrit;
-                    damageInfo.damageType = new DamageTypeCombo(DamageType.CrippleOnHit, DamageTypeExtended.Generic, DamageSource.NoneSpecified);
-
-                    vBody.healthComponent.TakeDamage(damageInfo);
-                    GlobalEventManager.instance.OnHitEnemy(damageInfo, vBody.gameObject);
-                    GlobalEventManager.instance.OnHitAll(damageInfo, vBody.gameObject);
-                }
-            }
-            victims.Clear();
-
-            FireProjectileInfo fireProjectileInfo = new FireProjectileInfo();
-            fireProjectileInfo.owner = attacker.gameObject;
-            fireProjectileInfo.crit = fartCrit;
-            fireProjectileInfo.position = attacker.transform.position - (Vector3.down * attacker.radius);
-            fireProjectileInfo.projectilePrefab = fartZone;
-            fireProjectileInfo.damage = fartDamage;
-
-            ProjectileManager.instance.FireProjectile(fireProjectileInfo);
+            new SyncFart(attacker.gameObject, radius).Send(R2API.Networking.NetworkDestination.Server);
         }
     }
 

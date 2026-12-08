@@ -3,12 +3,14 @@ using Mono.Cecil.Cil;
 using MonoMod.Cil;
 using MonoMod.RuntimeDetour;
 using RoR2;
+using RoR2.Items;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
+using static MoreStats.StatHooks;
 
 namespace MoreStats
 {
@@ -85,8 +87,35 @@ namespace MoreStats
             initialized = true;
 
             IL.EntityStates.GenericCharacterMain.ProcessJump_bool += InsertConditionalJumpProc;
-            //IL.EntityStates.GenericCharacterMain.TryPerformJump += InsertJumpBonus;
-            ILHook insertJumpBonus = new ILHook(typeof(GenericCharacterMain).GetMethod("TryPerformJump", (BindingFlags)(-1)), InsertJumpBonus);
+            IL.EntityStates.GenericCharacterMain.TryPerformJump += InsertJumpBonus;
+
+            OnConditionalJumpLast += EarthboundConditionalJump;
+            On.RoR2.Items.RechargeableJumpItemBehaviour.OnJumpServer += RechargeableJumpItemBehaviour_OnJumpServer;
+            GetMoreStatCoefficients += EarthboundJumpCt;
+        }
+
+        private static void EarthboundJumpCt(CharacterBody sender, MoreStatHookEventArgs args)
+        {
+            args.jumpCountAdd -= sender.GetBuffCount(DLC4Content.Buffs.RechargeableExtraJump);
+        }
+
+        private static void RechargeableJumpItemBehaviour_OnJumpServer(On.RoR2.Items.RechargeableJumpItemBehaviour.orig_OnJumpServer orig, RechargeableJumpItemBehaviour self)
+        {
+            //FUUUUCCCKKKKK AAHHHHHHHHHH
+        }
+
+        private static bool EarthboundConditionalJump(CharacterMotor sender, bool jumpIgnoredRequirements)
+        {
+            CharacterBody body = sender.body;
+            int buffCount = body.GetBuffCount(DLC4Content.Buffs.RechargeableExtraJumpCounter);
+            if(buffCount > 0 && body.TryGetComponent(out RechargeableJumpItemBehaviour self))
+            {
+                self.ResetRechargeTimer();
+                self._rechargableJumpsMade++;
+                body.RemoveBuffAuthority(DLC4Content.Buffs.RechargeableExtraJumpCounter.buffIndex);
+                return true;
+            }
+            return false;
         }
 
         #region events
@@ -203,7 +232,7 @@ namespace MoreStats
                 didConditionalJump = false;
                 jumpInputReceived = self.jumpInputReceived;
                 ignoredRequirements = ignoreRequirements;
-                if (jumpInputReceived == false || self.hasCharacterMotor == false || (self.characterMotor.jumpCount <= 0) || !NetworkServer.active)
+                if (jumpInputReceived == false || self.hasCharacterMotor == false || (self.characterMotor.jumpCount <= 0) || self.isAuthority == false)
                     return;
 
                 if (GetConditionalJump(self, ignoreRequirements))
@@ -213,6 +242,44 @@ namespace MoreStats
                 }
             });
 
+            PatchJumpOnConditionalTrigger(c);
+
+            c.Index = 0;
+            PatchConditionalJumpVFX(c);
+        }
+
+        private static void PatchConditionalJumpVFX(ILCursor c)
+        {
+            ILLabel label = c.DefineLabel();
+            int rechargeableLoc = 2;
+            int rechargeableTogetherLoc = 7;
+            bool b1 = c.TryGotoNext(MoveType.Before, x => x.MatchLdsfld(typeof(CharacterBody.CommonAssets).FullName, nameof(CharacterBody.CommonAssets.rechargableJumpEffect)));
+            if (b1 == false)
+            {
+                MoreStatsPlugin.DebugBreakpoint(nameof(PatchConditionalJumpVFX), 1);
+                return;
+            }
+            c.MarkLabel(label);
+
+            bool b2 = c.TryGotoPrev(MoveType.After,
+                x => x.MatchLdloc(out _),
+                x => x.MatchAdd(),
+                x => x.MatchStloc(out rechargeableTogetherLoc)
+                );
+            if (b2 == false)
+            {
+                MoreStatsPlugin.DebugBreakpoint(nameof(PatchConditionalJumpVFX), 2);
+                return;
+            }
+            c.EmitDelegate<Func<bool>>(() =>
+            {
+                return didConditionalJump;
+            });
+            c.Emit(OpCodes.Brtrue, label);
+        }
+
+        private static void PatchJumpOnConditionalTrigger(ILCursor c)
+        {
             bool b1 = c.TryGotoNext(MoveType.After,
                 x => x.MatchLdfld<GenericCharacterMain>(nameof(GenericCharacterMain.jumpInputReceived)))
                 && c.TryGotoNext(MoveType.After,
@@ -220,7 +287,7 @@ namespace MoreStats
                 );
             if (!b1)
             {
-                MoreStatsPlugin.DebugBreakpoint(nameof(InsertConditionalJumpProc), 1);
+                MoreStatsPlugin.DebugBreakpoint(nameof(PatchJumpOnConditionalTrigger), 1);
                 return;
             }
             c.Emit(OpCodes.Ldarg_0);

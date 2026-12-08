@@ -74,6 +74,8 @@ namespace JumpRework
 
         private void UrnJumpSynergy(CharacterMotor sender, JumpSynergyInfo jumpSynergyInfo)
         {
+            if (sender != body.characterMotor)
+                return;
             if(IsThisJumpUrnJump(sender, jumpSynergyInfo))
             {
                 UrnOnJump();

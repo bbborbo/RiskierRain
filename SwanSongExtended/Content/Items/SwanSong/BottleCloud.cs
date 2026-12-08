@@ -15,12 +15,58 @@ using SwanSongExtended.Modules;
 using UnityEngine.AddressableAssets;
 using RoR2.Items;
 using MoreStats;
+using R2API.Networking.Interfaces;
+using R2API.Networking;
 
 [assembly: HG.Reflection.SearchableAttribute.OptIn]
 
 namespace SwanSongExtended.Items
 {
-    class BottleCloud : ItemBase<BottleCloud>
+    public class SyncSmokeBomb : INetMessage
+    {
+        GameObject senderObject;
+        float radius;
+        public SyncSmokeBomb()
+        {
+        }
+        public SyncSmokeBomb(GameObject senderObject, float radius)
+        {
+            this.senderObject = senderObject;
+            this.radius = radius;
+        }
+
+        public void Serialize(NetworkWriter writer)
+        {
+            writer.Write(this.senderObject);
+            writer.Write((double)this.radius);
+        }
+        public void Deserialize(NetworkReader reader)
+        {
+            this.senderObject = reader.ReadGameObject();
+            this.radius = (float)reader.ReadDouble();
+        }
+
+        public void OnReceived()
+        {
+            if (!NetworkServer.active)
+                return;
+            CharacterBody attacker = senderObject.GetComponent<CharacterBody>();
+            BlastAttack blastAttack = new BlastAttack();
+            blastAttack.radius = radius;
+            blastAttack.procCoefficient = BottleCloud.smokeBombProcCoefficient;
+            blastAttack.position = senderObject.transform.position;
+            blastAttack.attacker = senderObject;
+            blastAttack.crit = Util.CheckRoll(attacker.crit, attacker.master);
+            blastAttack.baseDamage = attacker.damage * BottleCloud.smokeBombDamageCoefficient;
+            blastAttack.falloffModel = BlastAttack.FalloffModel.None;
+            blastAttack.damageType = DamageType.Stun1s;
+            blastAttack.baseForce = StealthMode.blastAttackForce;
+            blastAttack.teamIndex = TeamComponent.GetObjectTeam(blastAttack.attacker);
+            blastAttack.attackerFiltering = AttackerFiltering.NeverHitSelf;
+            blastAttack.Fire();
+        }
+    }
+    public class BottleCloud : ItemBase<BottleCloud>
     {
         public static bool GetBottleCloudConfig()
         {
@@ -41,11 +87,11 @@ namespace SwanSongExtended.Items
         public static bool cloudNotReadyBuffHidden = false;
         internal static float smokeBombRadius = 9f;
         internal static float smokeBombRadiusStack = 3f;
-        static float smokeBombDamageCoefficient = 1f;
-        static float smokeBombStunDuration = 2f;
-        static float smokeBombProcCoefficient = 1f;
-        static int cloudCooldownOnStun = 5;
-        static int cloudCooldown = 15;
+        public static float smokeBombDamageCoefficient = 1f;
+        public static float smokeBombStunDuration = 2f;
+        public static float smokeBombProcCoefficient = 1f;
+        public static int cloudCooldownOnStun = 5;
+        public static int cloudCooldown = 15;
         public override ExpansionDef RequiredExpansion => SwanSongPlugin.expansionDefSS2;
         public override string ItemName => "Cloud In A Bottle";
 
@@ -76,6 +122,7 @@ namespace SwanSongExtended.Items
         }
         public override void Init()
         {
+            NetworkingAPI.RegisterMessageType<SyncSmokeBomb>();
             cloudReadyBuff = Content.CreateAndAddBuff(
                 "bdCloudReady",
                 Addressables.LoadAssetAsync<Sprite>("RoR2/Base/Common/texBuffGenericShield.tif").WaitForCompletion(),
@@ -126,6 +173,7 @@ namespace SwanSongExtended.Items
             List<HurtBox> hurtboxBuffer = BottleCloud.GetEnemiesWithinRadius(body.teamComponent.teamIndex, radius, body.corePosition);
             if (hurtboxBuffer.Count <= 0)
                 return false;
+            hurtboxBuffer.Clear();
 
             JumpAPI.ProposeJumpPowerBonusForCurrentJump(vBonus: BottleCloud.verticalBonusOnCloudJump);
 
@@ -208,56 +256,43 @@ namespace SwanSongExtended.Items
                 return;
 
             if(body.HasBuff(cloudReadyBuff))
-                body.RemoveBuff(cloudReadyBuff);
-            if (body.HasBuff(cloudNotReadyBuff))
-                body.ClearTimedBuffs(cloudNotReadyBuff.buffIndex);
+                body.RemoveBuffAuthority(cloudReadyBuff.buffIndex);
 
-            for(int i = 1; i <= duration; i++)
+            int cooldownCt = body.GetBuffCount(cloudNotReadyBuff);
+            for (int i = cooldownCt + 1; i <= duration; i++)
             {
-                body.AddTimedBuff(cloudNotReadyBuff.buffIndex, i);
+                body.AddTimedBuffAuthority(cloudNotReadyBuff.buffIndex, i);
             }
         }
 
         internal static void CreateNinjaSmokeBomb(CharacterBody attacker, float radius, List<HurtBox> hurtboxBuffer)
         {
-            //BlastAttack blastAttack = new BlastAttack();
-            //blastAttack.radius = smokeBombRadius;
-            //blastAttack.procCoefficient = smokeBombProcCoefficient;
-            //blastAttack.position = attacker.transform.position;
-            //blastAttack.attacker = attacker.gameObject;
-            //blastAttack.crit = Util.CheckRoll(attacker.crit, attacker.master);
-            //blastAttack.baseDamage = attacker.damage * smokeBombDamageCoefficient;
-            //blastAttack.falloffModel = BlastAttack.FalloffModel.None;
-            //blastAttack.damageType = DamageType.Stun1s;
-            //blastAttack.baseForce = StealthMode.blastAttackForce;
-            //blastAttack.teamIndex = TeamComponent.GetObjectTeam(blastAttack.attacker);
-            //blastAttack.attackerFiltering = AttackerFiltering.NeverHitSelf;
-            //blastAttack.Fire();
+            new SyncSmokeBomb(attacker.gameObject, radius).Send(NetworkDestination.Server);
+            
 
-            for (int i = 0; i < hurtboxBuffer.Count; i++)
-            {
-                HurtBox hurtBox = hurtboxBuffer[i];
-                CharacterBody vBody = hurtBox.healthComponent?.body;
-                if (vBody)
-                {
-
-                    DamageInfo damageInfo = new DamageInfo();
-                    damageInfo.damage = attacker.damage * smokeBombDamageCoefficient;
-                    damageInfo.procCoefficient = smokeBombProcCoefficient;
-                    damageInfo.attacker = attacker.gameObject;
-                    damageInfo.crit = Util.CheckRoll(attacker.crit, attacker.master);
-                    damageInfo.damageType = new DamageTypeCombo(DamageType.Stun1s, DamageTypeExtended.Generic, DamageSource.NoneSpecified);
-
-                    vBody.healthComponent.TakeDamage(damageInfo);
-
-                    SetStateOnHurt component = vBody.healthComponent.GetComponent<SetStateOnHurt>();
-                    if (component != null)
-                    {
-                        component.SetStun(smokeBombStunDuration);
-                    }
-                }
-            }
-            hurtboxBuffer.Clear();
+            //for (int i = 0; i < hurtboxBuffer.Count; i++)
+            //{
+            //    HurtBox hurtBox = hurtboxBuffer[i];
+            //    CharacterBody vBody = hurtBox.healthComponent?.body;
+            //    if (vBody)
+            //    {
+            //        DamageInfo damageInfo = new DamageInfo();
+            //        damageInfo.damage = attacker.damage * smokeBombDamageCoefficient;
+            //        damageInfo.procCoefficient = smokeBombProcCoefficient;
+            //        damageInfo.attacker = attacker.gameObject;
+            //        damageInfo.crit = Util.CheckRoll(attacker.crit, attacker.master);
+            //        damageInfo.damageType = new DamageTypeCombo(DamageType.Stun1s, DamageTypeExtended.Generic, DamageSource.NoneSpecified);
+            //
+            //        vBody.healthComponent.TakeDamage(damageInfo);
+            //
+            //        SetStateOnHurt component = vBody.healthComponent.GetComponent<SetStateOnHurt>();
+            //        if (component != null && component.canBeStunned)
+            //        {
+            //            component.SetStun(smokeBombStunDuration);
+            //        }
+            //    }
+            //}
+            //hurtboxBuffer.Clear();
 
 
             EffectManager.SpawnEffect(StealthMode.smokeBombEffectPrefab, new EffectData

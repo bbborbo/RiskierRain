@@ -598,22 +598,35 @@ namespace MoreStats
                 );
             if (!b)
             {
-                MoreStatsPlugin.DebugBreakpoint(nameof(ProcessMaxJumpCount));
+                MoreStatsPlugin.DebugBreakpoint(nameof(ProcessMaxJumpCount), 1);
                 return;
             }
 
             c.Emit(OpCodes.Ldarg_0);
             c.EmitDelegate<Func<int, CharacterBody, int>>((featherCount, self) =>
             {
-                int jumpCount = 0;
+                int airJumpCount = 0;
                 MoreStatCoefficients stats = GetMoreStatsFromBody(self);
                 if (featherCount > 0)
                 {
-                    jumpCount += BaseStats.FeatherJumpCountBase + BaseStats.FeatherJumpCountStack * (featherCount - 1);
+                    airJumpCount += BaseStats.FeatherJumpCountBase + BaseStats.FeatherJumpCountStack * (featherCount - 1);
                 }
-                jumpCount += StatMods.jumpCountAdd;
+                airJumpCount += StatMods.jumpCountAdd;
 
-                return Mathf.Max(jumpCount, 0);
+                return airJumpCount;
+            });
+
+            bool b2 = c.TryGotoNext(MoveType.Before,
+                x => x.MatchCallOrCallvirt<CharacterBody>("set_maxJumpCount"));
+            if(b2 == false)
+            {
+                MoreStatsPlugin.DebugBreakpoint(nameof(ProcessMaxJumpCount), 2);
+                return;
+            }
+            c.Emit(OpCodes.Ldarg_0);
+            c.EmitDelegate<Func<int, CharacterBody, int>>((jumpCountIn, self) =>
+            {
+                return Mathf.Max(jumpCountIn, 1);
             });
         }
         #endregion

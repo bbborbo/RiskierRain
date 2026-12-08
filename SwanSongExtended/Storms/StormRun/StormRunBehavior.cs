@@ -1,4 +1,5 @@
-﻿using R2API.Networking.Interfaces;
+﻿using R2API.Networking;
+using R2API.Networking.Interfaces;
 using RainrotSharedUtils.Difficulties;
 using RoR2;
 using SwanSongExtended.Interactables;
@@ -97,7 +98,7 @@ namespace SwanSongExtended.Storms
                 stormTime += Run.instance.stageRng.RangeFloat(0, stormMaxRandomDelayMinutes);
 
                 stormControllerInstance.BeginStormApproach(stormTime, warningTime);
-                new SyncStormApproach(stormControllerObject, stormTime, warningTime);
+                new SyncStormApproach(stormControllerObject, stormTime, warningTime).Send(NetworkDestination.Clients);
 
                 WishboneCarcass.ScatterWishbones();
             }

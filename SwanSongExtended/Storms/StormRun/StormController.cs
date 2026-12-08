@@ -446,20 +446,22 @@ namespace SwanSongExtended.Storms
                         meteorWave.timer = UnityEngine.Random.Range(0.05f, 1f);
                         MeteorStormController.Meteor nextMeteor = meteorWave.GetNextMeteor(); // getnextmeteor handles some stuff here, we can look into canibalizing it for more adaptable stuff
                         bool meteorViable = GetMeteorViable(nextMeteor);
+                        if(nextMeteor != null)
+                            nextMeteor.valid = meteorViable;
 
-                        if (!meteorViable)
+                        if (nextMeteor == null)
                         {
                             this.meteorWaves.RemoveAt(i);
                         }
-                        else
+                        else if(meteorViable)
                         {
                             SpawnMeteor(nextMeteor);
-                            this.meteorsToDetonate.Add(nextMeteor);
-                            EffectManager.SpawnEffect(meteorWarningEffectPrefab, new EffectData
-                            {
-                                origin = nextMeteor.impactPosition,
-                                scale = meteorBlastRadius
-                            }, true);
+                            //this.meteorsToDetonate.Add(nextMeteor);
+                            //EffectManager.SpawnEffect(meteorWarningEffectPrefab, new EffectData
+                            //{
+                            //    origin = nextMeteor.impactPosition,
+                            //    scale = meteorBlastRadius
+                            //}, true);
                         }
                     }
                 }

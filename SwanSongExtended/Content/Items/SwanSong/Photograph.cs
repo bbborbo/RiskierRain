@@ -139,7 +139,7 @@ namespace SwanSongExtended.Items
         }
         void OnDisable()
         {
-            RefreshCritBonus();
+            body.SetBuffCount(Photograph.photographCritBuff.buffIndex, 0);
         }
 
         int GetMaxPrints()
@@ -182,13 +182,17 @@ namespace SwanSongExtended.Items
             }
         }
 
-        public void RefreshCritBonus(int prints = 0)
+        public void RefreshCritBonus(int prints = -1)
         {
-            if (prints == 0)
+            if(prints == -1)
             {
-                body.SetBuffCount(Photograph.photographCritBuff.buffIndex, 0);
-                return;
+                MasterMacroStats cpc = GetMacroStatsFromMaster(master);
+                if (cpc != null)
+                {
+                    prints = cpc.printCountThisStage;
+                }
             }
+
             int count = (int)ItemBase.GetStackValue(Photograph.photographCritBase, Photograph.photographCritStack, stack);
             int maxPrints = (int)ItemBase.GetStackValue(photographMaxPrintsBase, photographMaxPrintsStack, stack);
             body.SetBuffCount(Photograph.photographCritBuff.buffIndex, count * Mathf.Min(maxPrints, prints));

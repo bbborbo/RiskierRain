@@ -1,4 +1,5 @@
-﻿using R2API;
+﻿using EntityStates.Drone.Command;
+using R2API;
 using RoR2;
 using RoR2.Orbs;
 using System;
@@ -6,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using UnityEngine;
+using UnityEngine.Networking;
 using static MoreStats.OnHit;
 using static RainrotSharedUtils.Status.ShockUtilsModule;
 using static RainrotSharedUtils.Styling;
@@ -19,7 +21,7 @@ namespace SwanSongExtended.Items
         public static float damageBonusStack = 1f;
         public static float arcTotalDamageBase = 1f;
         public static float arcTotalDamageStack = 0f;
-        public static float arcRange = 8f;
+        public static float arcRange = 25f;
         public static float arcProcCoefficient = 0.5f;
         public static float upgradedShockThreshold = 0.2f;
         public static GameObject laserOrbEffect;
@@ -96,6 +98,8 @@ namespace SwanSongExtended.Items
 
         private void AoeOnShock_GetHitBehavior(CharacterBody attackerBody, DamageInfo damageInfo, CharacterBody victimBody)
         {
+            if (!NetworkServer.active)
+                return;
             if (damageInfo.procChainMask.HasModdedProc(AoeOnShockProc) && damageInfo.damageType.IsDamageSourceSkillBased == false)
                 return;
 
@@ -114,12 +118,17 @@ namespace SwanSongExtended.Items
                 return;
             }
 
+            if (CommandBombardment.muzzleFlashPrefab != null)
+            {
+                EffectManager.SimpleEffect(CommandBombardment.muzzleFlashPrefab, victimBody.corePosition, Util.QuaternionSafeLookRotation(UnityEngine.Random.insideUnitSphere), true);
+            }
+
             SphereSearch sphereSearch = new SphereSearch
             {
                 mask = LayerIndex.entityPrecise.mask,
                 origin = damageInfo.position,
                 queryTriggerInteraction = QueryTriggerInteraction.Collide,
-                radius = AoeOnCrit.bounceRange
+                radius = AoeOnShock.arcRange
             };
 
             TeamMask teamMask = TeamMask.GetEnemyTeams(TeamIndex.Player);
@@ -141,7 +150,7 @@ namespace SwanSongExtended.Items
             if (hurtBoxesList.Count <= 0)
                 return;
 
-            int index = 0;// UnityEngine.Random.RandomRangeInt(0, hurtBoxesList.Count);
+            int index = UnityEngine.Random.RandomRangeInt(0, hurtBoxesList.Count);
             HurtBox target = hurtBoxesList[index];
 
             float damageCoefficient = AoeOnShock.arcTotalDamageBase + AoeOnShock.arcTotalDamageStack * (stack - 1);
@@ -150,27 +159,29 @@ namespace SwanSongExtended.Items
             // |, |_
             float loss = 1;
 
-            LightningOrb chainGunOrb = new LightningOrb();
-            chainGunOrb.lightningType = LightningOrb.LightningType.Loader;
-            chainGunOrb.damageValue = damageInfo.damage * damageCoefficient;
-            chainGunOrb.isCrit = damageInfo.crit;
-            chainGunOrb.teamIndex = TeamComponent.GetObjectTeam(attackerBody.gameObject);
-            chainGunOrb.attacker = attackerBody.gameObject;
-            chainGunOrb.procCoefficient = damageInfo.procCoefficient * arcProcCoefficient;
-            chainGunOrb.procChainMask = damageInfo.procChainMask;
-            chainGunOrb.procChainMask.AddModdedProc(AoeOnShockProc);
-            chainGunOrb.origin = damageInfo.position;
-            chainGunOrb.target = target;
-            chainGunOrb.speed = 50f;
-            chainGunOrb.bouncesRemaining = bounces - 1;
-            chainGunOrb.range = AoeOnShock.arcRange;
-            chainGunOrb.damageCoefficientPerBounce = loss;// AoeOnCrit.lastBounceDamageMultiplier;
-            chainGunOrb.bouncedObjects = new List<HealthComponent>() { damageInfo.inflictedHurtbox.healthComponent };
-            chainGunOrb.targetsToFindPerBounce = 1;
-            chainGunOrb.canBounceOnSameTarget = false;
-            chainGunOrb.damageColorIndex = DamageColorIndex.Item;
-            chainGunOrb.damageType = new DamageTypeCombo(DamageType.Generic, DamageTypeExtended.Electrical, DamageSource.NoneSpecified);
-            OrbManager.instance.AddOrb(chainGunOrb);
+            LightningOrb bombardmentOrb = new LightningOrb();
+            bombardmentOrb.lightningType = LightningOrb.LightningType.Loader;
+            //bombardmentOrb.orbEffect = CommandBombardment.orbEffectPrefab;
+            bombardmentOrb.damageValue = damageInfo.damage * damageCoefficient;
+            bombardmentOrb.isCrit = damageInfo.crit;
+            bombardmentOrb.teamIndex = TeamComponent.GetObjectTeam(attackerBody.gameObject);
+            bombardmentOrb.attacker = attackerBody.gameObject;
+            bombardmentOrb.procCoefficient = damageInfo.procCoefficient * arcProcCoefficient;
+            bombardmentOrb.procChainMask = damageInfo.procChainMask;
+            bombardmentOrb.procChainMask.AddModdedProc(AoeOnShockProc);
+            bombardmentOrb.origin = damageInfo.position;
+            bombardmentOrb.target = target;
+            bombardmentOrb.speed = 200f;
+            bombardmentOrb.bouncesRemaining = bounces - 1;
+            bombardmentOrb.range = AoeOnShock.arcRange;
+            bombardmentOrb.damageCoefficientPerBounce = loss;// AoeOnCrit.lastBounceDamageMultiplier;
+            bombardmentOrb.bouncedObjects = new List<HealthComponent>() { damageInfo.inflictedHurtbox.healthComponent };
+            bombardmentOrb.targetsToFindPerBounce = 1;
+            bombardmentOrb.canBounceOnSameTarget = false;
+            bombardmentOrb.damageColorIndex = DamageColorIndex.Item;
+            bombardmentOrb.damageType = new DamageTypeCombo(DamageType.Generic, DamageTypeExtended.Electrical, DamageSource.NoneSpecified);
+            OrbManager.instance.AddOrb(bombardmentOrb);
+
         }
 
         private void HealthComponent_TakeDamageProcess(On.RoR2.HealthComponent.orig_TakeDamageProcess orig, HealthComponent self, DamageInfo damageInfo)

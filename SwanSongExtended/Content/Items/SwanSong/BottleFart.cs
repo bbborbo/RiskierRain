@@ -18,6 +18,7 @@ using SwanSongExtended.Modules;
 using RoR2.Items;
 using MoreStats;
 using R2API.Networking.Interfaces;
+using R2API.Networking;
 
 [assembly: HG.Reflection.SearchableAttribute.OptIn]
 
@@ -138,6 +139,7 @@ namespace SwanSongExtended.Items
         }
         public override void Init()
         {
+            NetworkingAPI.RegisterMessageType<SyncFart>();
             fartReadyBuff = Content.CreateAndAddBuff(
                 "bdCloudReady",
                 Addressables.LoadAssetAsync<Sprite>("RoR2/Base/Common/texBuffGenericShield.tif").WaitForCompletion(),

@@ -46,9 +46,9 @@ namespace SwanSongExtended.Modules
             if (photo != null)
                 itemCount += Util.GetItemCountForTeam(TeamIndex.Player, photo.itemIndex, true, true);
 
-            ItemDef record = BrokenRecord.GetItem();
-            if (record != null)
-                itemCount += Util.GetItemCountForTeam(TeamIndex.Player, record.itemIndex, true, true);
+            //ItemDef record = BrokenRecord.GetItem();
+            //if (record != null)
+            //    itemCount += Util.GetItemCountForTeam(TeamIndex.Player, record.itemIndex, true, true);
 
             if (itemCount <= 0)
                 return;

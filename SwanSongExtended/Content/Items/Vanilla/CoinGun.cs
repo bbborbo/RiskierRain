@@ -119,7 +119,7 @@ What happened to all of our gold?";
         }
         void CreateBuff()
         {
-            Sprite s = Addressables.LoadAssetAsync<Sprite>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_CritOnUse.texBuffFullCritIcon_tif_texBuffFullCritIcon_).WaitForCompletion();
+            Sprite s = Addressables.LoadAssetAsync<BuffDef>(RoR2BepInExPack.GameAssetPathsBetter.RoR2_Base_CritOnUse.bdFullCrit_asset).WaitForCompletion().iconSprite;
             damageBuff = GenerateCoinDamageBuff("", new Color(0.7f, 0.5f, 0.2f), s);
             List<BuffDefStockThresholdIcon.StackIconOverride> overrides = new List<BuffDefStockThresholdIcon.StackIconOverride>();
             //silver
@@ -143,6 +143,7 @@ What happened to all of our gold?";
                 iconOverride = damageBuff.iconSprite,
                 stackThreshold = 10
             });
+            damageBuff.iconOverrides = overrides.ToArray();
             //bronzeDamageBuff = GenerateCoinDamageBuff   ("Bronze", new Color(0.7f, 0.5f, 0.2f));
             //silverDamageBuff = GenerateCoinDamageBuff   ("Silver", new Color(0.6f, 0.6f, 0.6f));
             //goldDamageBuff = GenerateCoinDamageBuff     ("Gold", new Color(1.0f, 0.8f, 0.15f));
@@ -152,7 +153,7 @@ What happened to all of our gold?";
             {
                 return Content.CreateAndAddBuffGeneric<BuffDefStockThresholdIcon>(
                     "bdCoinGunDamageBoost",
-                    (sprite == null) ? defaultSprite : sprite,
+                    sprite,
                     color,
                     true, false
                     );

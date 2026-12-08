@@ -153,7 +153,6 @@ namespace SwanSongExtended.Items
             base.OnInventoryRefresh();
             if(stack == 0)
             {
-                RefreshCritBonus();
                 return;
             }
             GetPrintCountAndRefresh();

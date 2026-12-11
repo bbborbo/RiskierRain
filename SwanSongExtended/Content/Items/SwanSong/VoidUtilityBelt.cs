@@ -21,6 +21,11 @@ namespace SwanSongExtended.Items
 {
     class VoidUtilityBelt : ItemBase<VoidUtilityBelt>
     {
+        public override int loadOrder => 1;
+        public override bool GetPrerequisites()
+        {
+            return UtilityBelt.IsLoaded();
+        }
         public override bool isEnabled => false;
         public static BuffDef boostBuff;
         public static float boostDuration = 2.5f;

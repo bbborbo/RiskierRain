@@ -26,9 +26,22 @@ namespace NegativeRegenFix
         {
             ILCursor c = new ILCursor(il);
 
-            //int regenLocation = 66;
+            int regenMultLocation = -1;
+            int endRegenLocation = -1;
+
+            //the final regen value is whatever gets assigned to the regen property
+            bool b0 = c.TryGotoNext(MoveType.Before,
+                x => x.MatchLdloc(out endRegenLocation),
+                x => x.MatchCallOrCallvirt<CharacterBody>("set_regen")
+                );
+            if (b0 == false)
+            {
+                Debug.LogError("NegativeRegenFix hook failed: Breakpoint 0");
+                return;
+            }
 
             //go to regen section
+            c.Index = 0;
             bool b1 = c.TryGotoNext(MoveType.After,
                 x => x.MatchLdarg(0),
                 x => x.MatchLdfld<CharacterBody>("baseRegen"),
@@ -41,10 +54,11 @@ namespace NegativeRegenFix
                 return;
             }
 
-            int regenMultLocation = 72;
-            int endRegenLocation = 73;
-
-            bool b2 = c.TryGotoNext(MoveType.After,
+            //the regen multiplier is the last local initialized to 1 before the final regen value is calculated
+            bool b2 = c.TryGotoNext(MoveType.Before,
+                x => x.MatchStloc(endRegenLocation)
+                )
+                && c.TryGotoPrev(MoveType.Before,
                 x => x.MatchLdcR4(1),
                 x => x.MatchStloc(out regenMultLocation)
                 );
@@ -53,7 +67,6 @@ namespace NegativeRegenFix
                 Debug.LogError("NegativeRegenFix hook failed: Breakpoint 2");
                 return;
             }
-            endRegenLocation = regenMultLocation + 1;
 
             bool b3 = c.TryGotoNext(MoveType.After,
                 /*x => x.MatchLdloc(regenMultLocation),
@@ -85,10 +98,10 @@ namespace NegativeRegenFix
 
                 //for some stupid fucking reason the tonic regen buff is applied after all other stats so i have to accomodate for it separately and preemptively
                 //thanks hopooo
+                //a full x4 increase would turn negative regen into healing, so only cancel it out
                 if (body.HasBuff(RoR2Content.Buffs.TonicBuff) && endRegen < 0)
                 {
-                    endRegen += Mathf.Abs(endRegen) * 3;
-                    endRegen /= 4;
+                    endRegen = 0;
                 }
 
                 return endRegen;
